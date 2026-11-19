@@ -1,4 +1,4 @@
-import { integer, pgEnum, pgTable, serial, text, timestamp, varchar } from "drizzle-orm/pg-core";
+import { date, integer, pgEnum, pgTable, serial, text, timestamp, varchar } from "drizzle-orm/pg-core";
 
 // PostgreSQL enums must have unique names across the schema.
 export const userRole = pgEnum("user_role", ["user", "admin"]);
@@ -63,7 +63,7 @@ export const eventPlans = pgTable("eventPlans", {
   userId: integer("userId"),
   occasion: varchar("occasion", { length: 100 }).notNull(),
   city: varchar("city", { length: 80 }).notNull(),
-  eventDate: varchar("eventDate", { length: 32 }).notNull(),
+  eventDate: date("eventDate", { mode: "string" }).notNull(),
   eventTime: varchar("eventTime", { length: 64 }),
   guestCount: integer("guestCount").notNull(),
   budgetPaise: integer("budgetPaise").notNull(),

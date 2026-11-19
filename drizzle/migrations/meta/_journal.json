@@ -15,6 +15,13 @@
       "when": 1795085202570,
       "tag": "0001_nappy_scarlet_spider",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795086458200,
+      "tag": "0002_bumpy_eternals",
+      "breakpoints": true
     }
   ]
 }

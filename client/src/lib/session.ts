@@ -11,7 +11,7 @@ export type EventBrief = {
 export const defaultBrief: EventBrief = {
   occasion: "Birthday",
   city: "Jaipur",
-  date: "22 Nov 2026",
+  date: "2026-11-22",
   time: "18:30–21:30",
   guests: 25,
   budget: 45000,

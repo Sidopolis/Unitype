@@ -3,15 +3,24 @@ import { and, desc, eq } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { z } from "zod";
 import { artists, demoCharges as demoFees, venue } from "../shared/demo-catalogue";
+import { isIsoDate } from "../shared/dates";
 import { availabilityRequests, bookings, eventPlans, payments, quotes } from "../drizzle/schema";
 import { getDb } from "./db";
+import { withRetry } from "./_core/retry";
+
+type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
+
+// Runs a transaction and retries it on serialization failures and deadlocks.
+// Keep external calls out of `work`: they cannot be rolled back.
+const transact = <T>(db: Db, work: (tx: Parameters<Parameters<Db["transaction"]>[0]>[0]) => Promise<T>) =>
+  withRetry(() => db.transaction(work));
 import { publicProcedure, router } from "./_core/trpc";
 
 const id = z.string().trim().min(1).max(64);
 const draftInput = z.object({
   occasion: z.string().trim().min(1).max(100),
   city: z.string().trim().min(1).max(80),
-  eventDate: z.string().trim().min(1).max(32),
+  eventDate: z.string().trim().refine(isIsoDate, "Event date must be a real date in YYYY-MM-DD format."),
   eventTime: z.string().trim().min(1).max(64).optional(),
   guestCount: z.number().int().min(1).max(10000),
   budgetPaise: z.number().int().min(0).max(2_147_483_647),
@@ -133,7 +142,7 @@ export const marketplaceRouter = router({
         if (!plan.request || plan.request.expiresAt.getTime() <= Date.now()) plan.request = { requestId, expiresAt };
         return { requestId: plan.request.requestId, persisted: false, status: "pending" as const };
       }
-      return db.transaction(async tx => {
+      return transact(db, async tx => {
         const plan = await lockPlan(tx, input.eventPlanId, ctx.user?.id);
         checkSelection(plan, input);
         if (!["draft", "requested"].includes(plan.status)) conflict("This event is no longer accepting requests.");
@@ -159,7 +168,7 @@ export const marketplaceRouter = router({
       }
       return { ...plan.quote, persisted: false };
     }
-    return db.transaction(async tx => {
+    return transact(db, async tx => {
       const plan = await lockPlan(tx, input.eventPlanId, ctx.user?.id);
       if (plan.status !== "requested" && plan.status !== "quoted") conflict("Request availability before creating a quote.");
       if (plan.status === "quoted") {
@@ -197,7 +206,7 @@ export const marketplaceRouter = router({
       }
       const [parent] = await db.select({ eventPlanId: quotes.eventPlanId }).from(quotes).where(eq(quotes.id, input.quoteId)).limit(1);
       if (!parent) missing("Quote");
-      return db.transaction(async tx => {
+      return transact(db, async tx => {
         const plan = await lockPlan(tx, parent.eventPlanId, ctx.user?.id);
         const [quote] = await tx.select().from(quotes).where(eq(quotes.id, input.quoteId)).limit(1).for("update");
         if (!quote || quote.eventPlanId !== plan.id) missing("Quote");

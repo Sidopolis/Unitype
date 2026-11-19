@@ -6,7 +6,7 @@ vi.mock("./db", () => ({ getDb: async () => null }));
 
 const guest = marketplaceRouter.createCaller({ user: null } as TrpcContext);
 const event = {
-  occasion: "Birthday", city: "Jaipur", eventDate: "22 Nov 2026", eventTime: "18:30–21:30",
+  occasion: "Birthday", city: "Jaipur", eventDate: "2026-11-22", eventTime: "18:30–21:30",
   guestCount: 25, budgetPaise: 4500000, style: "Acoustic",
   selectedVenueId: "amber-courtyard", selectedArtistId: "the-pink-room",
 };

@@ -1,0 +1,1 @@
+ALTER TABLE "eventPlans" ALTER COLUMN "eventDate" SET DATA TYPE date USING "eventDate"::date;

@@ -1,3 +1,4 @@
+import { formatEventDate } from "@shared/dates";
 import { ArrowLeft, ArrowRight, CalendarDays, Check, CheckCircle2, Clock3, CreditCard, Info, MapPin, ShieldCheck, Users } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
@@ -275,7 +276,7 @@ function EventStage({
               <MapPin size={15} /> {brief.city}
             </span>
             <span>
-              <CalendarDays size={15} /> {brief.date}
+              <CalendarDays size={15} /> {formatEventDate(brief.date)}
             </span>
             <span>
               <Users size={15} /> {brief.guests} guests
@@ -288,7 +289,7 @@ function EventStage({
             </label>
             <label>
               Date
-              <input value={brief.date} onChange={(event) => setBrief({ ...brief, date: event.target.value })} />
+              <input type="date" value={brief.date} onChange={(event) => setBrief({ ...brief, date: event.target.value })} />
             </label>
             <label>
               Time slot
@@ -447,7 +448,7 @@ function QuoteStage({ quote, brief, artist, accept, busy }: { quote: BookingQuot
             <span className="demo-label">QUOTE · {quote.quoteId}</span>
             <h2>{brief.occasion} at {venue.name}</h2>
             <p>
-              <CalendarDays size={14} /> {brief.date} · {brief.time} · {brief.city}
+              <CalendarDays size={14} /> {formatEventDate(brief.date)} · {brief.time} · {brief.city}
             </p>
           </div>
           <div className="expiry-badge">
@@ -601,7 +602,7 @@ function ConfirmedBooking({ quoteId, bookingId, brief, selectedArtist, restart }
             <span className="demo-label">EVENT SCHEDULE</span>
             <h2>{brief.occasion} in {brief.city}</h2>
             <p>
-              <CalendarDays size={14} /> {brief.date} · {brief.time} · {brief.city}
+              <CalendarDays size={14} /> {formatEventDate(brief.date)} · {brief.time} · {brief.city}
             </p>
           </div>
           <span className="confirmed-pill">
