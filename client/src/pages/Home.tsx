@@ -6,11 +6,9 @@ import {
   CalendarDays,
   Check,
   CheckCircle2,
-  ChevronDown,
   Clock3,
   Compass,
   CreditCard,
-  Headphones,
   Heart,
   House,
   Info,
@@ -19,8 +17,6 @@ import {
   Menu,
   Mic2,
   Music2,
-  Pause,
-  Play,
   Plus,
   RotateCcw,
   ShieldCheck,
@@ -31,11 +27,14 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { artists, heroImages, quote, schedule, venue, type Artist } from "@/lib/demo-data";
 import {
   readBriefSession,
+  readJsonSession,
+  writeJsonSession,
+  defaultBrief,
   readIdSession,
   sessionKeys,
   writeBriefSession,
@@ -84,10 +83,11 @@ export default function Home() {
   const [selectedArtist, setSelectedArtist] = useState<string | null>(() => readIdSession(sessionKeys.artist));
   const [artistFilter, setArtistFilter] = useState("All styles");
   const [budgetFilter, setBudgetFilter] = useState("₹45k");
-  const [query, setQuery] = useState("");
+  const [venueQuery, setVenueQuery] = useState("");
   const [searchMode, setSearchMode] = useState<"venues" | "artists" | "full">("venues");
-  const [savedVenue, setSavedVenue] = useState(false);
-  const [previewing, setPreviewing] = useState<string | null>(null);
+  const [savedVenue, setSavedVenue] = useState(() => readJsonSession("rangrez-saved-venue", false));
+  const drawerRef = useRef<HTMLDialogElement>(null);
+  const drawerTrigger = useRef<HTMLElement | null>(null);
   const [detail, setDetail] = useState<"venue" | "artist" | null>(null);
   const [mobileEventOpen, setMobileEventOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -104,14 +104,28 @@ export default function Home() {
 
   const selectedArtistData = artists.find((artist) => artist.id === selectedArtist) ?? null;
   const budgetNumber = Number(budgetFilter.replace(/[^0-9]/g, "")) * (budgetFilter.includes("k") ? 1000 : 1);
+  const cityQuery = brief.city.trim().toLowerCase();
+  const venueMatches = venue.city.toLowerCase().includes(cityQuery) && brief.guests <= venue.capacity &&
+    [venue.name, venue.area, venue.type, ...venue.tags].join(" ").toLowerCase().includes(venueQuery.trim().toLowerCase());
+  const demoDate = brief.date.trim() === defaultBrief.date;
   const artistResults = useMemo(() => {
     return artists.filter((artist) => {
       const styleMatches = artistFilter === "All styles" || artist.genre.includes(artistFilter.replace(" styles", ""));
-      const queryMatches = `${artist.name} ${artist.role} ${artist.genre}`.toLowerCase().includes(query.toLowerCase());
-      const budgetMatches = artist.price <= Math.max(budgetNumber, 12500);
-      return styleMatches && queryMatches && budgetMatches;
+      const cityMatches = artist.city.split(" · ")[0].toLowerCase().includes(cityQuery);
+      const budgetMatches = artist.price <= budgetNumber;
+      return styleMatches && cityMatches && budgetMatches;
     });
-  }, [artistFilter, budgetNumber, query]);
+  }, [artistFilter, budgetNumber, cityQuery]);
+
+  useEffect(() => {
+    const drawer = drawerRef.current;
+    if (!mobileEventOpen || !drawer) return;
+    drawer.showModal();
+    return () => {
+      drawer.close();
+      drawerTrigger.current?.focus();
+    };
+  }, [mobileEventOpen]);
 
   useEffect(() => {
     if (requestState === "submitted") {
@@ -142,9 +156,7 @@ export default function Home() {
     writeBriefSession(brief);
     writeIdSession(sessionKeys.venue, selectedVenue);
     writeIdSession(sessionKeys.artist, selectedArtist);
-    writeIdSession(sessionKeys.eventPlan, eventPlanId);
-    writeIdSession(sessionKeys.quote, quoteId);
-  }, [brief, selectedVenue, selectedArtist, eventPlanId, quoteId]);
+  }, [brief, selectedVenue, selectedArtist]);
 
   const currentStepIndex = steps.findIndex((item) => item.id === step);
   const eventReady = Boolean(selectedVenue && selectedArtist);
@@ -159,6 +171,7 @@ export default function Home() {
       occasion: brief.occasion,
       city: brief.city,
       eventDate: brief.date,
+      eventTime: brief.time,
       guestCount: brief.guests,
       budgetPaise: brief.budget * 100,
       style: brief.style,
@@ -178,8 +191,13 @@ export default function Home() {
   };
 
   const selectArtist = (artist: Artist) => {
-    if (artist.availability === "Unavailable") {
+    if (demoDate && artist.availability === "Unavailable") {
       setToast(`${artist.name} is already committed on 22 Nov. Try The Pink Room instead.`);
+      return;
+    }
+    if (selectedArtist === artist.id) {
+      setSelectedArtist(null);
+      setToast(artist.name + " removed from My Event.");
       return;
     }
     setSelectedArtist(artist.id);
@@ -299,17 +317,17 @@ export default function Home() {
               <div className="search-board-heading"><span className="section-kicker">Start with the brief</span><span className="demo-label">DEMO CATALOGUE</span></div>
               <div className="search-tabs" role="tablist" aria-label="Search type">
                 <button className={`search-tab ${searchMode === "venues" ? "active" : ""}`} role="tab" aria-selected={searchMode === "venues"} onClick={() => setSearchMode("venues")}><Landmark size={16} /> Venues</button>
-                <button className={`search-tab ${searchMode === "artists" ? "active" : ""}`} role="tab" aria-selected={searchMode === "artists"} onClick={() => { setSearchMode("artists"); document.getElementById("artists")?.scrollIntoView({ behavior: "smooth" }); }}><Mic2 size={16} /> Artists</button>
+                <button className={`search-tab ${searchMode === "artists" ? "active" : ""}`} role="tab" aria-selected={searchMode === "artists"} onClick={() => { setSearchMode("artists"); }}><Mic2 size={16} /> Artists</button>
                 <button className={`search-tab ${searchMode === "full" ? "active" : ""}`} role="tab" aria-selected={searchMode === "full"} onClick={() => { setSearchMode("full"); goTo("event"); }}><Compass size={16} /> Full event</button>
               </div>
               <div className="search-fields">
-                <label><span>Occasion</span><select value={brief.occasion} onChange={(event) => setBrief({ ...brief, occasion: event.target.value })}><option>Birthday</option><option>Anniversary</option><option>Corporate dinner</option><option>House concert</option></select></label>
+                <label><span>Occasion</span><select value={brief.occasion} onChange={(event) => setBrief({ ...brief, occasion: event.target.value })}><option>Birthday</option><option>Anniversary</option><option>Corporate dinner</option><option>House concert</option><option>Rooftop sundowner</option></select></label>
                 <label><span>Where</span><div className="input-with-icon"><MapPin size={16} /><input value={brief.city} onChange={(event) => setBrief({ ...brief, city: event.target.value })} /></div></label>
                 <label><span>When</span><div className="input-with-icon"><CalendarDays size={16} /><input value={brief.date} onChange={(event) => setBrief({ ...brief, date: event.target.value })} /></div></label>
                 <label><span>Guests</span><div className="input-with-icon"><Users size={16} /><input type="number" min={1} value={brief.guests} onChange={(event) => setBrief({ ...brief, guests: Number(event.target.value) })} /></div></label>
-                <Button className="primary-button search-button" onClick={() => document.getElementById("venues")?.scrollIntoView({ behavior: "smooth" })}>Find a fit <ArrowRight size={16} /></Button>
+                <Button className="primary-button search-button" onClick={() => document.getElementById(searchMode === "artists" ? "artists" : "venues")?.scrollIntoView({ behavior: "smooth" })}>Find a fit <ArrowRight size={16} /></Button>
               </div>
-              <div className="search-foot"><span><Zap size={14} /> Availability checked against demo partner calendars</span><button onClick={() => goTo("event")}>Or tell us what you’re planning <ArrowRight size={14} /></button></div>
+              <div className="search-foot"><span><Zap size={14} /> Demo availability is shown for 22 Nov 2026</span><button onClick={() => goTo("event")}>Or tell us what you’re planning <ArrowRight size={14} /></button></div>
             </section>
 
             <section className="occasion-strip section-pad">
@@ -323,20 +341,20 @@ export default function Home() {
               <div className="section-heading-row"><div><span className="section-kicker">Spaces with a point of view</span><h2>Book the room<br /><em>before the moment.</em></h2></div><button className="quiet-link" onClick={() => setToast("The demo catalogue currently has one fully detailed Jaipur venue.")}>See all venues <ArrowRight size={15} /></button></div>
               <div className="listing-layout">
                 <div className="listing-main">
-                  <div className="filter-row"><div className="filter-search"><Compass size={16} /><input aria-label="Search venues" placeholder="Search Jaipur venues" onChange={(event) => setQuery(event.target.value)} /></div><button className="filter-chip">Date · 22 Nov <ChevronDown size={14} /></button><button className="filter-chip">Capacity · 25 <ChevronDown size={14} /></button><button className="filter-chip">Indoor / outdoor <ChevronDown size={14} /></button></div>
-                  <article className={`venue-feature-card ${selectedVenue ? "is-selected" : ""}`}>
-                    <div className="feature-image"><img src={venue.image} alt={`${venue.name} rooftop venue`} /><span className="image-badge"><span className="status-dot available" />{venue.availability} on your date</span><button className={`save-button ${savedVenue ? "saved" : ""}`} aria-label={`${savedVenue ? "Remove" : "Save"} Amber Courtyard`} aria-pressed={savedVenue} onClick={() => { setSavedVenue(!savedVenue); setToast(savedVenue ? "Amber Courtyard removed from saved places." : "Amber Courtyard saved for later."); }}><Heart size={17} fill={savedVenue ? "currentColor" : "none"} /></button></div>
+                  <div className="filter-row"><div className="filter-search"><Compass size={16} /><input aria-label="Search venues" placeholder="Search venues" value={venueQuery} onChange={(event) => setVenueQuery(event.target.value)} /></div></div>
+                  {venueMatches ? <article className={`venue-feature-card ${selectedVenue ? "is-selected" : ""}`}>
+                    <div className="feature-image"><img src={venue.image} alt={`${venue.name} rooftop venue`} /><span className="image-badge"><span className="status-dot available" />{demoDate ? "Available · 22 Nov demo" : "Check availability"}</span><button className={`save-button ${savedVenue ? "saved" : ""}`} aria-label={`${savedVenue ? "Remove" : "Save"} Amber Courtyard`} aria-pressed={savedVenue} onClick={() => { writeJsonSession("rangrez-saved-venue", !savedVenue); setSavedVenue(!savedVenue); setToast(savedVenue ? "Amber Courtyard removed from saved places." : "Amber Courtyard saved for later."); }}><Heart size={17} fill={savedVenue ? "currentColor" : "none"} /></button></div>
                     <div className="feature-content"><div className="card-topline"><span>{venue.type}</span><span><span className="star">★</span> {venue.rating} ({venue.reviews})</span></div><h3>{venue.name}</h3><p className="muted-line"><MapPin size={14} /> {venue.area} <span>·</span> up to {venue.capacity} guests</p><p>{venue.description}</p><div className="tag-list">{venue.tags.map((tag) => <span key={tag}>{tag}</span>)}</div><div className="card-bottom"><div><strong>{formatINR(venue.price)}</strong><small>{venue.priceBasis}</small></div><div className="card-actions"><button className="link-button" onClick={() => navigate("/venue/amber-courtyard")}>View details <ArrowRight size={14} /></button><Button className="outline-button" onClick={() => { setSelectedVenue(venue.id); setToast("Amber Courtyard added to My Event."); }}> {selectedVenue ? <Check size={15} /> : <Plus size={15} />} {selectedVenue ? "Added" : "Add to event"}</Button></div></div></div>
-                  </article>
+                  </article> : <div className="empty-state" role="status"><Info size={18} /> No venues match this search, city and guest count.</div>}
                 </div>
                 <aside className="mini-trust"><div className="trust-icon"><ShieldCheck size={18} /></div><strong>Details you can plan with</strong><p>Every partner card shows the facts that affect your evening: capacity, price basis, music rules and setup access.</p><a href="#artists">See artist fits <ArrowRight size={14} /></a></aside>
               </div>
             </section>
 
             <section className="section-pad artists-section" id="artists">
-              <div className="section-heading-row"><div><span className="section-kicker">Artists for your room</span><h2>The right sound<br /><em>changes the room.</em></h2></div><div className="heading-note"><Music2 size={17} /><span>Tap play for a demo preview.<br />Only one preview plays at a time.</span></div></div>
+              <div className="section-heading-row"><div><span className="section-kicker">Artists for your room</span><h2>The right sound<br /><em>changes the room.</em></h2></div><div className="heading-note"><Music2 size={17} /><span>Demo artist catalogue</span></div></div>
               <div className="artist-toolbar"><div className="artist-filters">{["All styles", "Acoustic", "Indie", "Sufi"].map((filter) => <button className={`filter-chip ${artistFilter === filter ? "active" : ""}`} key={filter} onClick={() => setArtistFilter(filter)} aria-pressed={artistFilter === filter}>{filter}</button>)}</div><select className="budget-select" value={budgetFilter} onChange={(event) => setBudgetFilter(event.target.value)} aria-label="Budget filter"><option>₹45k</option><option>₹30k</option><option>₹20k</option></select></div>
-              <div className="artist-grid">{artistResults.map((artist) => <ArtistCard key={artist.id} artist={artist} selected={selectedArtist === artist.id} previewing={previewing === artist.id} onPreview={() => setPreviewing(previewing === artist.id ? null : artist.id)} onSelect={() => selectArtist(artist)} onDetails={() => navigate(`/artist/${artist.id}`)} />)}</div>
+              <div className="artist-grid">{artistResults.map((artist) => <ArtistCard key={artist.id} artist={artist} selected={selectedArtist === artist.id} demoDate={demoDate} onSelect={() => selectArtist(artist)} onDetails={() => navigate(`/artist/${artist.id}`)} />)}</div>
               {artistResults.length === 0 && <div className="empty-state"><Info size={18} /> No artists match those filters. Try a wider budget.</div>}
             </section>
 
@@ -347,9 +365,9 @@ export default function Home() {
         {step !== "browse" && <JourneyScreen step={step} brief={brief} setBrief={setBrief} selectedArtistData={selectedArtistData} eventReady={eventReady} requestState={requestState} submitRequest={submitRequest} paymentState={paymentState} runPayment={runPayment} quoteTotal={quoteTotal} goTo={goTo} beginAvailability={beginAvailability} />}
       </main>
 
-      <MyEventRail brief={brief} setBrief={setBrief} selectedVenue={selectedVenue} selectedArtistData={selectedArtistData} step={step} eventReady={eventReady} onOpen={() => setMobileEventOpen(true)} onContinue={() => goTo(eventReady ? "event" : "browse")} />
+      <MyEventRail brief={brief} setBrief={setBrief} selectedVenue={selectedVenue} selectedArtistData={selectedArtistData} step={step} eventReady={eventReady} onOpen={() => { drawerTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; setMobileEventOpen(true); }} onContinue={() => goTo(eventReady ? "event" : "browse")} />
 
-      {mobileEventOpen && <div className="mobile-drawer-backdrop" onClick={() => setMobileEventOpen(false)}><aside className="mobile-event-drawer" onClick={(event) => event.stopPropagation()}><div className="drawer-heading"><div><span className="section-kicker">Your working brief</span><h3>My Event</h3></div><button className="icon-button" onClick={() => setMobileEventOpen(false)} aria-label="Close My Event"><X size={18} /></button></div><EventForm brief={brief} setBrief={setBrief} compact /><div className="drawer-selection"><span className="section-kicker">Selected</span><SelectionLine icon={<Landmark size={15} />} label={selectedVenue ? venue.name : "Add a venue"} filled={Boolean(selectedVenue)} /><SelectionLine icon={<Mic2 size={15} />} label={selectedArtistData ? selectedArtistData.name : "Add an artist"} filled={Boolean(selectedArtistData)} /></div><Button className="primary-button full-width" onClick={() => goTo(eventReady ? "event" : "browse")}>{eventReady ? "Review my event" : "Browse matches"} <ArrowRight size={15} /></Button></aside></div>}
+      {mobileEventOpen && <dialog ref={drawerRef} className="mobile-drawer-backdrop" aria-labelledby="event-drawer-title" onCancel={() => setMobileEventOpen(false)} onClick={(event) => { if (event.target === event.currentTarget) setMobileEventOpen(false); }}><div className="mobile-event-drawer"><div className="drawer-heading"><div><span className="section-kicker">Your working brief</span><h3 id="event-drawer-title">My Event</h3></div><button autoFocus className="icon-button" onClick={() => setMobileEventOpen(false)} aria-label="Close My Event"><X size={18} /></button></div><EventForm brief={brief} setBrief={setBrief} compact /><div className="drawer-selection"><span className="section-kicker">Selected</span><SelectionLine icon={<Landmark size={15} />} label={selectedVenue ? venue.name : "Add a venue"} filled={Boolean(selectedVenue)} /><SelectionLine icon={<Mic2 size={15} />} label={selectedArtistData ? selectedArtistData.name : "Add an artist"} filled={Boolean(selectedArtistData)} /></div><Button className="primary-button full-width" onClick={() => goTo(eventReady ? "event" : "browse")}>{eventReady ? "Review my event" : "Browse matches"} <ArrowRight size={15} /></Button></div></dialog>}
 
       {detail && <DetailModal type={detail} artist={selectedArtistData ?? activeArtist} onClose={() => setDetail(null)} onSelect={() => { if (detail === "venue") setSelectedVenue(venue.id); else selectArtist(selectedArtistData ?? activeArtist); setDetail(null); }} />}
       {toast && <div className="toast" role="status"><CheckCircle2 size={17} /><span>{toast}</span><button onClick={() => setToast(null)} aria-label="Dismiss"><X size={14} /></button></div>}
@@ -359,19 +377,20 @@ export default function Home() {
   );
 }
 
-function ArtistCard({ artist, selected, previewing, onPreview, onSelect, onDetails }: { artist: Artist; selected: boolean; previewing: boolean; onPreview: () => void; onSelect: () => void; onDetails: () => void }) {
-  return <article className={`artist-card ${selected ? "is-selected" : ""} ${artist.availability === "Unavailable" ? "is-unavailable" : ""}`}>
-    <div className="artist-image-wrap"><img src={artist.image} alt={`${artist.name} performing`} /><span className={`availability-badge ${artist.availability.toLowerCase()}`}><span className="status-dot" />{artist.availability}</span><button className={`preview-button ${previewing ? "playing" : ""}`} onClick={onPreview} aria-label={`${previewing ? "Pause" : "Play"} demo preview by ${artist.name}`}><span className="preview-icon">{previewing ? <Pause size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" />}</span>{previewing ? "Playing demo" : "Play preview"}</button></div>
-    <div className="artist-card-content"><div className="artist-meta"><span>{artist.genre}</span><span><span className="star">★</span> {artist.rating}</span></div><h3>{artist.name}</h3><p className="artist-role">{artist.role}</p><p className="muted-line"><MapPin size={14} /> {artist.city}</p><div className="artist-tags">{artist.tags.slice(0, 2).map((tag) => <span key={tag}>{tag}</span>)}</div><div className="artist-card-bottom"><div><strong>{formatINR(artist.price)}</strong><small>{artist.priceBasis}</small></div><div className="card-actions"><button className="link-button" onClick={onDetails}>Profile</button>{artist.availability !== "Unavailable" && <button className="add-icon-button" onClick={onSelect} aria-label={`${selected ? "Remove" : "Add"} ${artist.name}`}>{selected ? <Check size={16} /> : <Plus size={16} />}</button>}</div></div></div>
+function ArtistCard({ artist, selected, demoDate, onSelect, onDetails }: { artist: Artist; selected: boolean; demoDate: boolean; onSelect: () => void; onDetails: () => void }) {
+  const availability = demoDate ? artist.availability : "Enquire";
+  return <article className={`artist-card ${selected ? "is-selected" : ""} ${availability === "Unavailable" ? "is-unavailable" : ""}`}>
+    <div className="artist-image-wrap"><img src={artist.image} alt={`${artist.name} performing`} /><span className={`availability-badge ${availability.toLowerCase()}`}><span className="status-dot" />{availability}</span></div>
+    <div className="artist-card-content"><div className="artist-meta"><span>{artist.genre}</span><span><span className="star">★</span> {artist.rating}</span></div><h3>{artist.name}</h3><p className="artist-role">{artist.role}</p><p className="muted-line"><MapPin size={14} /> {artist.city}</p><div className="artist-tags">{artist.tags.slice(0, 2).map((tag) => <span key={tag}>{tag}</span>)}</div><div className="artist-card-bottom"><div><strong>{formatINR(artist.price)}</strong><small>{artist.priceBasis}</small></div><div className="card-actions"><button className="link-button" onClick={onDetails}>Profile</button>{availability !== "Unavailable" && <button className="add-icon-button" onClick={onSelect} aria-label={`${selected ? "Remove" : "Add"} ${artist.name}`}>{selected ? <Check size={16} /> : <Plus size={16} />}</button>}</div></div></div>
   </article>;
 }
 
 function MyEventRail({ brief, setBrief, selectedVenue, selectedArtistData, step, eventReady, onOpen, onContinue }: { brief: EventBrief; setBrief: (brief: EventBrief) => void; selectedVenue: string | null; selectedArtistData: Artist | null; step: Step; eventReady: boolean; onOpen: () => void; onContinue: () => void }) {
-  return <aside className={`my-event-rail ${step !== "browse" ? "journey-rail-hidden" : ""}`}><button className="mobile-rail-trigger" onClick={onOpen}><span><Ticket size={16} /> My Event</span><span className="rail-count">{Number(Boolean(selectedVenue)) + Number(Boolean(selectedArtistData))}/2</span></button><div className="rail-inner"><div className="rail-heading"><div><span className="section-kicker">Your working brief</span><h3>My Event <span className="live-dot" /></h3></div><span className="rail-count">{Number(Boolean(selectedVenue)) + Number(Boolean(selectedArtistData))}/2</span></div><EventForm brief={brief} setBrief={setBrief} /><div className="rail-divider" /><div className="selection-block"><div className="selection-heading"><span>Selected</span><span className="selection-editable">Editable</span></div><SelectionLine icon={<Landmark size={15} />} label={selectedVenue ? venue.name : "Add a venue"} filled={Boolean(selectedVenue)} /><SelectionLine icon={<Mic2 size={15} />} label={selectedArtistData ? selectedArtistData.name : "Add an artist"} filled={Boolean(selectedArtistData)} /></div><div className="compatibility-mini"><div className="compatibility-title"><span className="status-dot available" />{eventReady ? "Good fit so far" : "Two picks make a plan"}</div><p>{eventReady ? "25 guests, acoustic set and a 4-hour rooftop slot line up." : "Choose a venue and artist to see how the evening works together."}</p></div><Button className="primary-button full-width rail-cta" onClick={onContinue}>{step === "browse" ? "Review my event" : "Continue journey"} <ArrowRight size={15} /></Button><p className="rail-note"><ShieldCheck size={13} /> Your brief stays editable as you browse.</p></div></aside>;
+  return <aside className={`my-event-rail ${step !== "browse" ? "journey-rail-hidden" : ""}`}><button className="mobile-rail-trigger" aria-haspopup="dialog" onClick={onOpen}><span><Ticket size={16} /> My Event</span><span className="rail-count">{Number(Boolean(selectedVenue)) + Number(Boolean(selectedArtistData))}/2</span></button><div className="rail-inner"><div className="rail-heading"><div><span className="section-kicker">Your working brief</span><h3>My Event <span className="live-dot" /></h3></div><span className="rail-count">{Number(Boolean(selectedVenue)) + Number(Boolean(selectedArtistData))}/2</span></div><EventForm brief={brief} setBrief={setBrief} /><div className="rail-divider" /><div className="selection-block"><div className="selection-heading"><span>Selected</span><span className="selection-editable">Editable</span></div><SelectionLine icon={<Landmark size={15} />} label={selectedVenue ? venue.name : "Add a venue"} filled={Boolean(selectedVenue)} /><SelectionLine icon={<Mic2 size={15} />} label={selectedArtistData ? selectedArtistData.name : "Add an artist"} filled={Boolean(selectedArtistData)} /></div><div className="compatibility-mini"><div className="compatibility-title"><span className="status-dot available" />{eventReady ? "Ready to review" : "Two picks make a plan"}</div><p>{eventReady ? "Your venue and artist are selected. Review your brief before checking availability." : "Choose a venue and artist to see how the evening works together."}</p></div><Button className="primary-button full-width rail-cta" onClick={onContinue}>{step === "browse" ? "Review my event" : "Continue journey"} <ArrowRight size={15} /></Button><p className="rail-note"><ShieldCheck size={13} /> Your brief stays editable as you browse.</p></div></aside>;
 }
 
 function EventForm({ brief, setBrief, compact = false }: { brief: EventBrief; setBrief: (brief: EventBrief) => void; compact?: boolean }) {
-  return <div className={`event-form ${compact ? "compact" : ""}`}><label><span>Occasion</span><select value={brief.occasion} onChange={(event) => setBrief({ ...brief, occasion: event.target.value })}><option>Birthday</option><option>Anniversary</option><option>Corporate dinner</option><option>House concert</option></select></label><label><span>City</span><input value={brief.city} onChange={(event) => setBrief({ ...brief, city: event.target.value })} /></label><div className="form-grid"><label><span>Date</span><input value={brief.date} onChange={(event) => setBrief({ ...brief, date: event.target.value })} /></label><label><span>Guests</span><input type="number" min={1} value={brief.guests} onChange={(event) => setBrief({ ...brief, guests: Number(event.target.value) })} /></label></div><label><span>Style</span><select value={brief.style} onChange={(event) => setBrief({ ...brief, style: event.target.value })}><option>Acoustic</option><option>Indie-folk</option><option>Sufi</option><option>Open format</option></select></label><label><span>Working budget</span><div className="budget-input"><span>₹</span><input type="number" min={10000} step={1000} value={brief.budget} onChange={(event) => setBrief({ ...brief, budget: Number(event.target.value) })} /></div></label></div>;
+  return <div className={`event-form ${compact ? "compact" : ""}`}><label><span>Occasion</span><select value={brief.occasion} onChange={(event) => setBrief({ ...brief, occasion: event.target.value })}><option>Birthday</option><option>Anniversary</option><option>Corporate dinner</option><option>House concert</option><option>Rooftop sundowner</option></select></label><label><span>City</span><input value={brief.city} onChange={(event) => setBrief({ ...brief, city: event.target.value })} /></label><div className="form-grid"><label><span>Date</span><input value={brief.date} onChange={(event) => setBrief({ ...brief, date: event.target.value })} /></label><label><span>Guests</span><input type="number" min={1} value={brief.guests} onChange={(event) => setBrief({ ...brief, guests: Number(event.target.value) })} /></label></div><label><span>Style</span><select value={brief.style} onChange={(event) => setBrief({ ...brief, style: event.target.value })}><option>Acoustic</option><option>Indie-folk</option><option>Sufi</option><option>Open format</option></select></label><label><span>Working budget</span><div className="budget-input"><span>₹</span><input type="number" min={10000} step={1000} value={brief.budget} onChange={(event) => setBrief({ ...brief, budget: Number(event.target.value) })} /></div></label></div>;
 }
 
 function SelectionLine({ icon, label, filled }: { icon: React.ReactNode; label: string; filled: boolean }) {

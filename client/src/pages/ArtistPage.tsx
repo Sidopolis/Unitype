@@ -1,16 +1,15 @@
-import { ArrowLeft, ArrowRight, Check, Headphones, MapPin, Mic2, Pause, Play, ShieldCheck, Star, Users } from "lucide-react";
-import { useState } from "react";
+import { ArrowLeft, ArrowRight, Check, MapPin, Mic2, ShieldCheck, Star, Users } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { SiteChrome, RouteIntro } from "@/components/SiteChrome";
 import { Button } from "@/components/ui/button";
 import { artists } from "@/lib/demo-data";
-import { sessionKeys, writeIdSession } from "@/lib/session";
+import { sessionKeys, writeIdSession, readBriefSession, defaultBrief } from "@/lib/session";
 
 export default function ArtistPage() {
   const [location, navigate] = useLocation();
   const artistId = location.split("/").filter(Boolean).pop();
   const artist = artists.find((item) => item.id === artistId);
-  const [playing, setPlaying] = useState(false);
+  const demoDate = readBriefSession().date.trim() === defaultBrief.date;
 
   if (!artist) {
     return (
@@ -35,7 +34,9 @@ export default function ArtistPage() {
     );
   }
 
+  const unavailable = demoDate && artist.availability === "Unavailable";
   const addToEvent = () => {
+    if (unavailable) return;
     writeIdSession(sessionKeys.artist, artist.id);
     navigate("/event/birthday-25");
   };
@@ -49,17 +50,6 @@ export default function ArtistPage() {
         <div className="detail-hero artist-detail">
           <div className="detail-image">
             <img src={artist.image} alt={`${artist.name} performing`} />
-            <button
-              className={`preview-button ${playing ? "playing" : ""}`}
-              type="button"
-              aria-label={`${playing ? "Pause" : "Play"} demo preview by ${artist.name}`}
-              onClick={() => setPlaying(!playing)}
-            >
-              <span className="preview-icon">
-                {playing ? <Pause size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" />}
-              </span>
-              {playing ? "Playing demo" : "Play demo preview"}
-            </button>
           </div>
           <div className="detail-copy">
             <RouteIntro
@@ -69,12 +59,9 @@ export default function ArtistPage() {
               description={artist.description}
             />
             <div className="detail-actions">
-              <Button className="primary-button" onClick={addToEvent}>
+              <Button className="primary-button" disabled={unavailable} onClick={addToEvent}>
                 <Mic2 size={16} /> Add to my event
               </Button>
-              <button className="outline-button" type="button" onClick={() => setPlaying(true)}>
-                <Headphones size={16} /> Request a preview
-              </button>
             </div>
             <div className="detail-stats">
               <span>
@@ -109,11 +96,11 @@ export default function ArtistPage() {
             <span className="section-kicker">From ₹{artist.price.toLocaleString("en-IN")}</span>
             <h3>Check this artist</h3>
             <p>Availability and final terms are confirmed after you send the event brief.</p>
-            <Button className="primary-button full-width" onClick={addToEvent}>
+            <Button className="primary-button full-width" disabled={unavailable} onClick={addToEvent}>
               Build the evening <ArrowRight size={15} />
             </Button>
             <div className="detail-note">
-              <ShieldCheck size={14} /> {artist.availability} on your demo date · 22 Nov
+              <ShieldCheck size={14} /> {demoDate ? artist.availability + " · 22 Nov demo" : "Check availability for your date"}
             </div>
           </aside>
         </div>

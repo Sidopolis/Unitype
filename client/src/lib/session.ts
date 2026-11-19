@@ -61,6 +61,9 @@ export function readIdSession(key: string): string | null {
 }
 
 export function writeIdSession(key: string, value: string | null): void {
+  if ((key === SESSION_KEYS.venue || key === SESSION_KEYS.artist) && value !== readIdSession(key)) {
+    writeJsonSession(bookingKey, null);
+  }
   writeJsonSession(key, value);
 }
 
@@ -78,7 +81,59 @@ export function readBriefSession(): EventBrief {
 }
 
 export function writeBriefSession(brief: EventBrief): void {
+  if (bookingIdentity(brief, "", "") !== bookingIdentity(readBriefSession(), "", "")) {
+    writeJsonSession(bookingKey, null);
+  }
   writeJsonSession(SESSION_KEYS.brief, brief);
 }
 
 export const sessionKeys = SESSION_KEYS;
+
+export type BookingQuote = {
+  quoteId: string;
+  validUntil: string;
+  venueFeePaise: number;
+  artistFeePaise: number;
+  productionFeePaise: number;
+  platformFeePaise: number;
+  taxPaise: number;
+  depositPaise: number;
+};
+
+export type BookingProgress = {
+  eventPlanId: string | null;
+  available: boolean;
+  quote: BookingQuote | null;
+  accepted: boolean;
+  bookingId: string | null;
+};
+
+export const stageOrder = ["event", "availability", "quote", "payment", "confirmation"] as const;
+export type BookingStage = (typeof stageOrder)[number];
+
+export function accessibleBookingStage(requested: BookingStage, progress: BookingProgress): BookingStage {
+  let last: BookingStage = "availability";
+  if (progress.eventPlanId && progress.available && progress.quote) {
+    last = progress.accepted ? (progress.bookingId ? "confirmation" : "payment") : "quote";
+  }
+  return stageOrder.indexOf(requested) <= stageOrder.indexOf(last) ? requested : last;
+}
+
+export function emptyBooking(): BookingProgress {
+  return { eventPlanId: null, available: false, quote: null, accepted: false, bookingId: null };
+}
+
+const bookingKey = "rangrez-booking-v2";
+
+export function bookingIdentity(brief: EventBrief, venueId: string, artistId: string) {
+  return JSON.stringify([brief.occasion, brief.city, brief.date, brief.time, brief.guests, brief.budget, brief.style, venueId, artistId]);
+}
+
+export function readBooking(identity: string): BookingProgress {
+  const saved = readJsonSession<{ identity: string; progress: BookingProgress } | null>(bookingKey, null);
+  return saved?.identity === identity && saved.progress?.eventPlanId ? saved.progress : emptyBooking();
+}
+
+export function writeBooking(identity: string, progress: BookingProgress) {
+  writeJsonSession(bookingKey, { identity, progress });
+}

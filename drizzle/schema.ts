@@ -42,6 +42,7 @@ export const eventPlans = mysqlTable("eventPlans", {
   occasion: varchar("occasion", { length: 100 }).notNull(),
   city: varchar("city", { length: 80 }).notNull(),
   eventDate: varchar("eventDate", { length: 32 }).notNull(),
+  eventTime: varchar("eventTime", { length: 64 }),
   guestCount: int("guestCount").notNull(),
   budgetPaise: int("budgetPaise").notNull(),
   style: varchar("style", { length: 100 }).notNull(),
@@ -53,7 +54,7 @@ export const eventPlans = mysqlTable("eventPlans", {
 
 export const availabilityRequests = mysqlTable("availabilityRequests", {
   id: varchar("id", { length: 64 }).primaryKey(),
-  eventPlanId: varchar("eventPlanId", { length: 64 }).notNull(),
+  eventPlanId: varchar("eventPlanId", { length: 64 }).notNull().references(() => eventPlans.id),
   status: mysqlEnum("status", ["draft", "submitted", "pending", "available", "unavailable", "expired", "error"]).default("draft").notNull(),
   expiresAt: timestamp("expiresAt"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
@@ -61,7 +62,7 @@ export const availabilityRequests = mysqlTable("availabilityRequests", {
 
 export const quotes = mysqlTable("quotes", {
   id: varchar("id", { length: 64 }).primaryKey(),
-  eventPlanId: varchar("eventPlanId", { length: 64 }).notNull(),
+  eventPlanId: varchar("eventPlanId", { length: 64 }).notNull().references(() => eventPlans.id),
   venueFeePaise: int("venueFeePaise").notNull(),
   artistFeePaise: int("artistFeePaise").notNull(),
   productionFeePaise: int("productionFeePaise").notNull(),
@@ -75,7 +76,7 @@ export const quotes = mysqlTable("quotes", {
 
 export const payments = mysqlTable("payments", {
   id: varchar("id", { length: 64 }).primaryKey(),
-  quoteId: varchar("quoteId", { length: 64 }).notNull(),
+  quoteId: varchar("quoteId", { length: 64 }).notNull().references(() => quotes.id),
   amountPaise: int("amountPaise").notNull(),
   mode: mysqlEnum("mode", ["sandbox", "production"]).default("sandbox").notNull(),
   status: mysqlEnum("status", ["pending", "succeeded", "failed", "cancelled", "refunded"]).default("pending").notNull(),
@@ -85,9 +86,9 @@ export const payments = mysqlTable("payments", {
 
 export const bookings = mysqlTable("bookings", {
   id: varchar("id", { length: 64 }).primaryKey(),
-  eventPlanId: varchar("eventPlanId", { length: 64 }).notNull(),
-  quoteId: varchar("quoteId", { length: 64 }).notNull(),
-  paymentId: varchar("paymentId", { length: 64 }).notNull(),
+  eventPlanId: varchar("eventPlanId", { length: 64 }).notNull().references(() => eventPlans.id),
+  quoteId: varchar("quoteId", { length: 64 }).notNull().unique().references(() => quotes.id),
+  paymentId: varchar("paymentId", { length: 64 }).notNull().references(() => payments.id),
   status: mysqlEnum("status", ["confirmed", "cancel_requested", "cancelled", "completed"]).default("confirmed").notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });

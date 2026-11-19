@@ -28,7 +28,7 @@ async function startServer() {
     })
   );
   // Vite for local/dev; static files when NODE_ENV=production (e.g. Docker / pnpm start).
-  if (process.env.NODE_ENV !== "production") {
+  if (process.env.NODE_ENV !== "production" && !process.argv.includes("--production")) {
     await setupVite(app, server);
   } else {
     serveStatic(app);
