@@ -1,7 +1,10 @@
 import "dotenv/config";
+import "./env"; // loads .env.local before any module reads BETTER_AUTH_* or DATABASE_URL
 import express from "express";
 import { createServer } from "http";
+import { toNodeHandler } from "better-auth/node";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
+import { auth } from "./auth";
 import { registerOAuthRoutes } from "./oauth";
 import { publicPlatformScript } from "./publicConfig";
 import { appRouter } from "../routers";
@@ -11,6 +14,8 @@ import { serveStatic, setupVite } from "./vite";
 async function startServer() {
   const app = express();
   const server = createServer(app);
+  // Better Auth must be mounted before the JSON body parser.
+  app.all("/api/auth/*", toNodeHandler(auth));
   // Configure body parser with larger size limit for file uploads
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ limit: "50mb", extended: true }));

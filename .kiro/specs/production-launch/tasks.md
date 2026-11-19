@@ -8,22 +8,22 @@ Each task finishes with `pnpm check` and `pnpm test` passing. Do not start a tas
 - [ ] 0.3 Choose the payment gateway, email provider, and hosting. Record each choice in `requirements.md`.
 
 ## Phase 1: PostgreSQL
-- [ ] 1.1 Create a PostgreSQL instance on the chosen host. Enable daily backups and point-in-time recovery. Record the connection string in the host's secret store.
+- [~] 1.1 Create a PostgreSQL instance on the chosen host. Enable daily backups and point-in-time recovery. Record the connection string in the host's secret store.
 - [x] 1.2 Install `pg` and `drizzle-orm/pg-core`. Remove `mysql2` if nothing else uses it.
 - [x] 1.3 Convert `drizzle/schema.ts` to `pgTable`, `pgEnum`, and `integer`. Convert `drizzle/relations.ts`.
 - [x] 1.4 Point `drizzle.config.ts` at `postgresql`. Generate a new baseline migration in `drizzle/migrations`.
 - [x] 1.5 Update `server/db.ts` to use a `pg` Pool.
-- [ ] 1.6 Run the marketplace tests against a local PostgreSQL database. Fix failures.
+- [x] 1.6 Run the marketplace tests against a local PostgreSQL database. Fix failures.
 
 ## Phase 2: Better Auth
-- [ ] 2.1 Install `better-auth`. Create `server/_core/auth.ts` with the Drizzle adapter (`provider: "pg"`).
-- [ ] 2.2 Run `npx auth@latest generate` and save the output as `drizzle/auth-schema.ts`. Generate and run the migration.
-- [ ] 2.3 Mount the handler at `/api/auth/*` in `server/_core/index.ts` before tRPC.
+- [x] 2.1 Install `better-auth`. Create `server/_core/auth.ts` with the Drizzle adapter (`provider: "pg"`).
+- [x] 2.2 Run `npx auth@latest generate` and save the output as `drizzle/auth-schema.ts`. Generate and run the migration.
+- [x] 2.3 Mount the handler at `/api/auth/*` in `server/_core/index.ts` before tRPC.
 - [ ] 2.4 Enable email and password with required verification. Add the email function in `server/_core/email.ts`.
-- [ ] 2.5 Set cookie flags (httpOnly, Secure, SameSite=Lax). Set session expiry.
+- [x] 2.5 Set cookie flags (httpOnly, Secure, SameSite=Lax). Set session expiry.
 - [ ] 2.6 Add rate limits on sign-in and password reset.
 - [ ] 2.7 Update `server/_core/context.ts` and `server/_core/trpc.ts` with `protectedProcedure` and `adminProcedure`.
-- [ ] 2.8 Write tests: sign-up, verification required, sign-in, sign-out, rate limit, admin-only route rejects a normal user.
+- [~] 2.8 Write tests: sign-up, verification required, sign-in, sign-out, rate limit, admin-only route rejects a normal user.
 
 ## Phase 3: Login screens
 - [ ] 3.1 Create `client/src/lib/auth-client.ts`.

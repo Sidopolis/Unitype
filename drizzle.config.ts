@@ -11,7 +11,7 @@ if (!connectionString) {
 }
 
 export default defineConfig({
-  schema: "./drizzle/schema.ts",
+  schema: ["./drizzle/schema.ts", "./drizzle/auth-schema.ts"],
   out: "./drizzle/migrations",
   dialect: "postgresql",
   dbCredentials: {
