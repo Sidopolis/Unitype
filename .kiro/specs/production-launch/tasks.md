@@ -13,7 +13,7 @@ Each task finishes with `pnpm check` and `pnpm test` passing. Do not start a tas
 - [x] 1.3 Convert `drizzle/schema.ts` to `pgTable`, `pgEnum`, and `integer`. Convert `drizzle/relations.ts`.
 - [x] 1.4 Point `drizzle.config.ts` at `postgresql`. Generate a new baseline migration in `drizzle/migrations`.
 - [x] 1.5 Update `server/db.ts` to use a `pg` Pool.
-- [x] 1.6 Run the marketplace tests against a local PostgreSQL database. Fix failures.
+- [~] 1.6 Run the marketplace tests against a local PostgreSQL database. Fix failures.
 
 ## Phase 2: Better Auth
 - [x] 2.1 Install `better-auth`. Create `server/_core/auth.ts` with the Drizzle adapter (`provider: "pg"`).
