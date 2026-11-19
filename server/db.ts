@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { Pool } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { InsertUser, users } from "../drizzle/schema";
 import { ENV } from './_core/env';
@@ -8,7 +9,16 @@ let _db: ReturnType<typeof drizzle> | null = null;
 // Lazily create the drizzle instance so local tooling can run without a DB.
 export async function getDb() {
   if (!_db && process.env.DATABASE_URL) {
-    _db = drizzle(process.env.DATABASE_URL);
+    const pool = new Pool({
+      connectionString: process.env.DATABASE_URL,
+      max: 5,
+      // Close idle connections before Neon suspends compute and drops them.
+      idleTimeoutMillis: 30000,
+      connectionTimeoutMillis: 5000,
+    });
+    // An idle connection dropped by Neon must not crash the Node process.
+    pool.on("error", err => console.error("[Database] Idle connection error:", err.message));
+    _db = drizzle({ client: pool });
   }
   return _db;
 }
