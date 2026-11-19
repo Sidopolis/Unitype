@@ -1,3 +1,9 @@
+import { config as loadDotenv } from "dotenv";
+
+// Load local Neon variables. Existing environment variables take priority.
+loadDotenv({ path: ".env.local" });
+loadDotenv();
+
 // Platform values are read at use time. See the Webdev service/authentication skills.
 export const ENV = {
   get appId() { return process.env.MANUS_PROJECT_ID ?? ""; },

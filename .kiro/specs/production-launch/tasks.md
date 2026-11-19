@@ -3,16 +3,16 @@
 Each task finishes with `pnpm check` and `pnpm test` passing. Do not start a task until the previous one is approved.
 
 ## Phase 0: Safety and decisions
-- [ ] 0.1 Commit all current uncommitted work to a local branch `wip/pre-postgres`. Do not push. Owner: you approve first.
-- [ ] 0.2 Confirm the exact list of Manus-specific files with a repo-wide search for `manus`, `MANUS_`, and `__MANUS_CONFIG__`. Update the design file if the list differs.
+- [x] 0.1 Commit all current uncommitted work to a local branch `wip/pre-postgres`. Do not push. Owner: you approve first.
+- [x] 0.2 Confirm the exact list of Manus-specific files with a repo-wide search for `manus`, `MANUS_`, and `__MANUS_CONFIG__`. Update the design file if the list differs.
 - [ ] 0.3 Choose the payment gateway, email provider, and hosting. Record each choice in `requirements.md`.
 
 ## Phase 1: PostgreSQL
 - [ ] 1.1 Create a PostgreSQL instance on the chosen host. Enable daily backups and point-in-time recovery. Record the connection string in the host's secret store.
-- [ ] 1.2 Install `pg` and `drizzle-orm/pg-core`. Remove `mysql2` if nothing else uses it.
-- [ ] 1.3 Convert `drizzle/schema.ts` to `pgTable`, `pgEnum`, and `integer`. Convert `drizzle/relations.ts`.
-- [ ] 1.4 Point `drizzle.config.ts` at `postgresql`. Generate a new baseline migration in `drizzle/migrations`.
-- [ ] 1.5 Update `server/db.ts` to use a `pg` Pool.
+- [x] 1.2 Install `pg` and `drizzle-orm/pg-core`. Remove `mysql2` if nothing else uses it.
+- [x] 1.3 Convert `drizzle/schema.ts` to `pgTable`, `pgEnum`, and `integer`. Convert `drizzle/relations.ts`.
+- [x] 1.4 Point `drizzle.config.ts` at `postgresql`. Generate a new baseline migration in `drizzle/migrations`.
+- [x] 1.5 Update `server/db.ts` to use a `pg` Pool.
 - [ ] 1.6 Run the marketplace tests against a local PostgreSQL database. Fix failures.
 
 ## Phase 2: Better Auth

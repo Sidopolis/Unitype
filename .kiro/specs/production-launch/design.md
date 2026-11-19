@@ -128,3 +128,21 @@ Files that are unrelated to this change are not listed. Task 1 confirms the exac
 2. Each task ends with `pnpm check` and `pnpm test` passing.
 3. No file is deleted until a search shows nothing imports it.
 4. The MySQL database is not changed. The PostgreSQL database is a new instance.
+
+## Task 0.2 findings (repo search for Manus references)
+Files that reference Manus and are not yet in the target tree above:
+- `app.config.ts`: logo URL hosted on `files.manuscdn.com`. Replace with our own asset.
+- `vite.config.ts`: Manus debug-collector plugin, public platform config plugin, and `allowedHosts` for `.manus*` domains. Remove the Manus plugins and hosts.
+- `client/src/lib/demo-data.ts`: hero and artist images served from `/manus-storage/...`. Replace with bundled images or R2 URLs.
+- `shared/const.ts`: comment and `OAUTH_STATE_COOKIE` for Manus OAuth. Remove.
+- `README.md`: says the app uses MySQL and mentions a managed Manus preview. Update for PostgreSQL and the new setup.
+- `template.json`: references the `manus-ai/manus-sandbox` template repo. Keep or remove after review.
+- `.gitignore`, `.dockerignore`: Manus entries are harmless. Leave them.
+- `client/public/__manus__/debug-collector.js` and `.manus-logs/`: remove. `.manus-logs/` is local log output.
+
+## Phase 1 database decision
+PostgreSQL host: Neon (serverless Postgres).
+- Free plan: $0, permanent, no card. History window is 6 hours, 1 GB storage per project, and it suspends compute after 100 CU-hours. Use it for staging only.
+- Launch plan: pay for what you use, no monthly minimum. History window up to 7 days, scheduled snapshots at $0.09/GB-month, instant restore at $0.20/GB-month. Neon's own estimate for a small database is about $15/month.
+- Neon's pricing page is dated 2026-11-04. Re-check it before you sign up.
+- Neon provides the database only. The app's server host is a separate decision.
