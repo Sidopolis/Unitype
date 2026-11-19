@@ -23,7 +23,7 @@ afterEach(() => vi.useRealTimers());
 
 describe("marketplace sandbox journey", () => {
   it("checks plan ownership, selections and availability before quoting", async () => {
-    const owner = marketplaceRouter.createCaller({ user: { id: 7 } } as TrpcContext);
+    const owner = marketplaceRouter.createCaller({ user: { id: "user-7" } } as TrpcContext);
     const { eventPlanId } = await owner.createDraft(event);
     const request = { eventPlanId, venueId: event.selectedVenueId, artistId: event.selectedArtistId };
     await expect(guest.requestAvailability(request)).rejects.toMatchObject({ code: "NOT_FOUND" });

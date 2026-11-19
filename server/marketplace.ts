@@ -37,7 +37,7 @@ function conflict(message: string): never {
   throw new TRPCError({ code: "CONFLICT", message });
 }
 
-function assertOwner(plan: { userId: number | null }, userId?: number) {
+function assertOwner(plan: { userId: string | null }, userId?: string) {
   if (plan.userId !== null && plan.userId !== userId) missing("Event");
 }
 
@@ -66,7 +66,7 @@ function quoteFor(venueId: string | null, artistId: string | null) {
 type PaymentStatus = "succeeded" | "failed" | "cancelled";
 type PaymentResult = { paymentId: string; bookingId: string | null; status: PaymentStatus; persisted: boolean };
 type DemoPlan = z.infer<typeof draftInput> & {
-  userId: number | null;
+  userId: string | null;
   request?: { requestId: string; expiresAt: Date };
   quote?: ReturnType<typeof quoteFor>;
   attempts: Map<PaymentStatus, PaymentResult>;
@@ -74,13 +74,13 @@ type DemoPlan = z.infer<typeof draftInput> & {
 
 // Keep the no-database preview bounded. Its opaque IDs belong to this server process.
 const demoPlans = new Map<string, DemoPlan>();
-function getDemoPlan(eventPlanId: string, userId?: number) {
+function getDemoPlan(eventPlanId: string, userId?: string) {
   const plan = demoPlans.get(eventPlanId);
   if (!plan) missing("Event");
   assertOwner(plan, userId);
   return plan;
 }
-function demoPlanForQuote(quoteId: string, userId?: number) {
+function demoPlanForQuote(quoteId: string, userId?: string) {
   for (const plan of demoPlans.values()) {
     if (plan.quote?.quoteId === quoteId) {
       assertOwner(plan, userId);
@@ -92,7 +92,7 @@ function demoPlanForQuote(quoteId: string, userId?: number) {
 
 type Database = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
-async function lockPlan(tx: Transaction, eventPlanId: string, userId?: number) {
+async function lockPlan(tx: Transaction, eventPlanId: string, userId?: string) {
   const [plan] = await tx.select().from(eventPlans).where(eq(eventPlans.id, eventPlanId)).limit(1).for("update");
   if (!plan) missing("Event");
   assertOwner(plan, userId);
