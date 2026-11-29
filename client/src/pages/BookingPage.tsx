@@ -3,8 +3,11 @@ import { ArrowLeft, ArrowRight, CalendarDays, Check, CheckCircle2, Clock3, Credi
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { SiteChrome, RouteIntro } from "@/components/SiteChrome";
+import { BookingStepper } from "@/components/BookingStepper";
 import { Button } from "@/components/ui/button";
-import { artists, venue, type Artist } from "@/lib/demo-data";
+import type { inferRouterOutputs } from "@trpc/server";
+import type { AppRouter } from "../../../server/routers";
+
 import {
   readBriefSession,
   readIdSession,
@@ -23,12 +26,16 @@ import {
 } from "@/lib/session";
 import { trpc } from "@/lib/trpc";
 
+type Catalogue = inferRouterOutputs<AppRouter>["catalogue"]["list"];
+type Venue = Catalogue["venues"][number];
+type Artist = Catalogue["artists"][number];
+
 const stageLabels: Record<Stage, string> = {
   event: "Your event",
   availability: "Availability",
   quote: "Quote",
   payment: "Deposit",
-  confirmation: "Confirmed",
+  confirmation: "Sandbox receipt",
 };
 
 const stageFromLocation = (location: string): Stage =>
@@ -59,10 +66,29 @@ function quoteTotal(quote: BookingQuote) {
 }
 
 export default function BookingPage() {
+  const catalogue = trpc.catalogue.list.useQuery(undefined, { retry: 1 });
+  const venueId = readIdSession(sessionKeys.venue);
+  const artistId = readIdSession(sessionKeys.artist);
+  const venue = catalogue.data?.venues.find(item => item.id === venueId);
+  const artist = catalogue.data?.artists.find(item => item.id === artistId);
+
+  if (catalogue.isLoading) return <SiteChrome><p className="section-pad" role="status">Loading your selections…</p></SiteChrome>;
+  if (catalogue.isError) return <SiteChrome><section className="section-pad">
+    <p role="alert">We could not load the partner catalogue.</p>
+    <Button onClick={() => catalogue.refetch()}>Try again</Button>
+  </section></SiteChrome>;
+  if (!venue || !artist) return <SiteChrome><section className="section-pad">
+    <h1>Choose your event partners</h1>
+    <p>Select a published venue and artist to start your request.</p>
+    <a className="primary-button" href="/">Browse venues and artists</a>
+  </section></SiteChrome>;
+  return <BookingJourney key={JSON.stringify([venue.id, artist.id])} venue={venue} selectedArtist={artist} />;
+}
+
+function BookingJourney({ venue, selectedArtist }: { venue: Venue; selectedArtist: Artist }) {
   const [location, navigate] = useLocation();
   const requested = stageFromLocation(location + window.location.search);
   const [brief, setBrief] = useState(readBriefSession);
-  const selectedArtist = artists.find(item => item.id === readIdSession(sessionKeys.artist)) ?? artists[0];
   const identity = bookingIdentity(brief, venue.id, selectedArtist.id);
   const [progress, setProgress] = useState(() => readBooking(identity));
   const [busy, setBusy] = useState(false);
@@ -73,6 +99,24 @@ export default function BookingPage() {
 
   const createDraft = trpc.marketplace.createDraft.useMutation();
   const requestAvailability = trpc.marketplace.requestAvailability.useMutation();
+  const utils = trpc.useUtils();
+  const availability = trpc.marketplace.getAvailability.useQuery(
+    { eventPlanId: progress.eventPlanId ?? "" },
+    {
+      enabled: Boolean(progress.eventPlanId),
+      retry: 1,
+      refetchInterval: query =>
+        ["pending", "submitted", "available"].includes(query.state.data?.status ?? "") ? 5000 : false,
+    },
+  );
+  const response = availability.data;
+  let status = response?.status ?? "draft";
+  if (response?.expiresAt && new Date(response.expiresAt).getTime() <= Date.now() && ["pending", "available"].includes(status)) {
+    status = "expired";
+  }
+  const canReview = availability.isSuccess && (status === "available" || (import.meta.env.DEV && status === "pending"));
+  const readingStatus = Boolean(progress.eventPlanId) && availability.isLoading;
+
   const createQuote = trpc.marketplace.createQuote.useMutation();
   const recordPayment = trpc.marketplace.recordSandboxPayment.useMutation();
 
@@ -96,10 +140,11 @@ export default function BookingPage() {
     setError(null);
   }
 
-  const stage = accessibleBookingStage(requested, progress);
+  const permitted = !import.meta.env.DEV && stageOrder.indexOf(requested) > 2 ? "quote" : requested;
+  const stage = accessibleBookingStage(permitted, { ...progress, available: canReview || Boolean(import.meta.env.DEV && progress.bookingId) });
   useEffect(() => {
-    if (requested !== stage) navigate(pathForStage(stage), { replace: true });
-  }, [requested, stage, navigate]);
+    if (!readingStatus && requested !== stage) navigate(pathForStage(stage), { replace: true });
+  }, [requested, stage, navigate, readingStatus]);
 
   const go = (next: Stage) => {
     setError(null);
@@ -139,11 +184,12 @@ export default function BookingPage() {
       update({ ...progress, eventPlanId });
     }
     await requestAvailability.mutateAsync({ eventPlanId, venueId: venue.id, artistId: selectedArtist.id });
-    update({ ...progress, eventPlanId, available: true });
+    update({ ...emptyBooking(), eventPlanId });
+    await utils.marketplace.getAvailability.invalidate({ eventPlanId });
   });
 
   const reviewQuote = () => run(async () => {
-    if (!progress.eventPlanId || !progress.available) return;
+    if (!progress.eventPlanId || !canReview) return;
     if (!progress.quote || (!progress.bookingId && Date.parse(progress.quote.validUntil) <= Date.now())) {
       const issued = await createQuote.mutateAsync({ eventPlanId: progress.eventPlanId });
       if (!mounted.current) return;
@@ -160,12 +206,13 @@ export default function BookingPage() {
       void reviewQuote();
       return;
     }
+    if (!import.meta.env.DEV) return;
     update({ ...progress, accepted: true });
     go("payment");
   }
 
   const pay = (outcome: "success" | "failure" | "cancelled") => run(async () => {
-    if (!progress.accepted || !progress.quote || progress.bookingId) return;
+    if (!import.meta.env.DEV || !canReview || !progress.accepted || !progress.quote || progress.bookingId) return;
     if (Date.parse(progress.quote.validUntil) <= Date.now()) {
       go("quote");
       setError("This quote has expired. Request a new quote to continue.");
@@ -194,21 +241,13 @@ export default function BookingPage() {
           <button className="back-link" onClick={goBack} disabled={busy}>
             <ArrowLeft size={15} /> Back
           </button>
-          <div className="booking-progress" aria-label="Booking progress">
-            {stageOrder.map((item, index) => (
-              <button
-                key={item}
-                type="button"
-                className={`${stage === item ? "current" : ""} ${stageIndex > index ? "done" : ""}`}
-                onClick={() => index <= stageIndex && go(item)}
-                disabled={busy || index > stageIndex}
-              >
-                <span>{stageIndex > index ? <Check size={12} /> : index + 1}</span>
-                {stageLabels[item]}
-              </button>
-            ))}
-          </div>
-          <span className="demo-label">SANDBOX JOURNEY</span>
+          <BookingStepper
+            steps={(import.meta.env.DEV ? stageOrder : stageOrder.slice(0, 3)).map(item => ({ id: item, label: stageLabels[item] }))}
+            currentStep={stageIndex}
+            disabled={busy}
+            onStepClick={index => { if (!busy) go(stageOrder[index]); }}
+          />
+          {import.meta.env.DEV && <span className="demo-label">Development sandbox</span>}
         </div>
 
         {error && (
@@ -222,22 +261,25 @@ export default function BookingPage() {
             brief={brief}
             setBrief={changeBrief}
             selectedArtist={selectedArtist}
-            venueName={venue.name}
+            venue={venue}
             go={go}
           />
         )}
         {stage === "availability" && (
           <AvailabilityStage
-            state={progress.available ? "available" : busy ? "pending" : "draft"}
+            state={readingStatus ? "loading" : availability.isError ? "readError" : status}
+            retry={() => availability.refetch()}
+            canReview={canReview}
             submit={submitAvailability}
+            venue={venue}
             review={reviewQuote}
             busy={busy}
             selectedArtist={selectedArtist}
           />
         )}
-        {stage === "quote" && progress.quote && <QuoteStage quote={progress.quote} brief={brief} artist={selectedArtist} accept={acceptQuote} busy={busy} />}
+        {stage === "quote" && progress.quote && <QuoteStage venue={venue} quote={progress.quote} brief={brief} artist={selectedArtist} accept={acceptQuote} busy={busy} />}
         {stage === "payment" && progress.quote && <PaymentStage quote={progress.quote} state={progress.bookingId ? "paid" : paymentState} pay={pay} go={go} busy={busy} />}
-        {stage === "confirmation" && progress.quote && progress.bookingId && <ConfirmedBooking quoteId={progress.quote.quoteId} bookingId={progress.bookingId} brief={brief} selectedArtist={selectedArtist} restart={restart} />}
+        {stage === "confirmation" && progress.quote && progress.bookingId && <ConfirmedBooking venue={venue} quoteId={progress.quote.quoteId} bookingId={progress.bookingId} brief={brief} selectedArtist={selectedArtist} restart={restart} />}
       </section>
     </SiteChrome>
   );
@@ -247,13 +289,13 @@ function EventStage({
   brief,
   setBrief,
   selectedArtist,
-  venueName,
+  venue,
   go,
 }: {
   brief: EventBrief;
   setBrief: (brief: EventBrief) => void;
   selectedArtist: Artist;
-  venueName: string;
+  venue: Venue;
   go: (stage: Stage) => void;
 }) {
   return (
@@ -306,11 +348,7 @@ function EventStage({
             </label>
             <label>
               Style
-              <select value={brief.style} onChange={(event) => setBrief({ ...brief, style: event.target.value })}>
-                <option>Acoustic</option>
-                <option>Indie-folk</option>
-                <option>Sufi</option>
-              </select>
+              <input value={brief.style} onChange={(event) => setBrief({ ...brief, style: event.target.value })} />
             </label>
           </div>
         </article>
@@ -322,22 +360,21 @@ function EventStage({
             One good sound.
           </h3>
           <div className="mini-pick">
-            <img src={venue.image} alt={`${venueName} rooftop venue`} />
             <span>
-              <strong>{venueName}</strong>
-              <small>{venue.area}</small>
+              <strong>{venue.name}</strong>
+              <small>{venue.area}, {venue.city} · {formatINR(venue.pricePaise / 100)} starting price</small>
             </span>
             <CheckCircle2 size={16} />
           </div>
           <div className="mini-pick">
-            <img src={selectedArtist.image} alt={`${selectedArtist.name} performing`} />
             <span>
               <strong>{selectedArtist.name}</strong>
-              <small>{selectedArtist.role}</small>
+              <small>{selectedArtist.genre} · {selectedArtist.lineup}</small>
             </span>
             <CheckCircle2 size={16} />
           </div>
-          <Button className="primary-button full-width" onClick={() => go("availability")}>
+          {brief.guests > venue.capacity && <p role="alert">This venue accommodates up to {venue.capacity} guests.</p>}
+          <Button className="primary-button full-width" disabled={!brief.city.trim() || !brief.date || !brief.time.trim() || brief.guests > venue.capacity} onClick={() => go("availability")}>
             Request availability <ArrowRight size={15} />
           </Button>
         </aside>
@@ -346,101 +383,49 @@ function EventStage({
   );
 }
 
-function AvailabilityStage({
-  state,
-  submit,
-  review,
-  busy,
-  selectedArtist,
-}: {
-  state: "draft" | "pending" | "available";
+const availabilityCopy: Record<string, [string, string]> = {
+  draft: ["Request availability", "Submit the event brief for this venue and artist."],
+  loading: ["Checking request status", "Looking up the latest response."],
+  pending: ["Awaiting a response", "Your request was submitted. The event date has not been reserved."],
+  submitted: ["Request submitted", "The venue and artist have yet to confirm availability."],
+  available: ["Availability confirmed", "You can now review the quote for your event."],
+  unavailable: ["Partners unavailable", "Return to the event brief to choose another date or select different partners."],
+  expired: ["Request expired", "Submit another request to check availability for this date."],
+  error: ["Request unsuccessful", "Submit the availability request again."],
+  readError: ["Status unavailable", "Retry to check the latest response."],
+};
+
+function AvailabilityStage({ state, submit, review, retry, canReview, busy, venue, selectedArtist }: {
+  state: string;
   submit: () => void;
   review: () => void;
+  retry: () => void;
+  canReview: boolean;
   busy: boolean;
+  venue: Venue;
   selectedArtist: Artist;
 }) {
-  const available = state === "available";
+  const [title, description] = availabilityCopy[state] ?? availabilityCopy.readError;
   return (
-    <div className="route-content narrow-route">
-      <RouteIntro
-        eyebrow="Step 02 · Ask the partners"
-        title="Check the calendars"
-        accent={available ? "both are looking good." : "before we promise anything."}
-        description="Availability is a partner response. The request, quote and deposit stay separate until each step is confirmed."
-      />
-      <div className="status-track route-status">
-        <Status label="Draft" active={state === "draft"} done={state !== "draft"} />
-        <div className="track-line" />
-        <Status label="Checking" active={state === "pending"} done={available} />
-        <div className="track-line" />
-        <Status label="Available" active={available} done={false} />
-      </div>
-      <article className="paper-card route-card request-route-card">
-        <div className="request-card-top">
-          <div className="request-icon">
-            <CalendarDays size={20} />
-          </div>
-          <div>
-            <span className="demo-label">AVAILABILITY REQUEST</span>
-            <h2>
-              {available
-                ? "Both partners are available."
-                : state === "pending"
-                  ? "Checking two calendars…"
-                  : "Send one clear request."}
-            </h2>
-          </div>
-        </div>
-        <div className="mini-pick">
-          <img src={venue.image} alt={`${venue.name} rooftop venue`} />
-          <span>
-            <strong>{venue.name}</strong>
-            <small>{available ? "Demo availability confirmed" : "Date confirmation pending"}</small>
-          </span>
-          <span className="status-badge available">{available ? "Available" : "Awaiting"}</span>
-        </div>
-        <div className="mini-pick">
-          <img src={selectedArtist.image} alt={`${selectedArtist.name} performing`} />
-          <span>
-            <strong>{selectedArtist.name}</strong>
-            <small>{selectedArtist.role}</small>
-          </span>
-          <span className="status-badge available">{available ? "Available" : "Awaiting"}</span>
-        </div>
-        <div className="request-note">
-          <Info size={15} /> Demo response includes setup buffer and listed equipment needs.
-        </div>
-        {available ? (
-          <Button className="primary-button" onClick={review} disabled={busy}>
-            Review the quote <ArrowRight size={15} />
-          </Button>
-        ) : (
-          <Button className="primary-button" onClick={submit} disabled={busy || state !== "draft"}>
-            {state === "pending" || busy ? "Checking…" : "Request availability"} <ArrowRight size={15} />
-          </Button>
-        )}
-      </article>
-    </div>
+    <article className="route-content narrow-route paper-card route-card" aria-live="polite">
+      <h1>{title}</h1>
+      <p>{venue.name} and {selectedArtist.name}</p>
+      <p>{description}</p>
+      {canReview && <Button onClick={review} disabled={busy}>{state === "pending" ? "Preview sandbox quote" : "Review quote"}</Button>}
+      {["draft", "expired", "error"].includes(state) && <Button onClick={submit} disabled={busy}>{busy ? "Submitting…" : "Submit request"}</Button>}
+      {(state === "readError" || !availabilityCopy[state]) && <Button onClick={retry} disabled={busy}>Retry status check</Button>}
+    </article>
   );
 }
 
-function Status({ label, active, done }: { label: string; active: boolean; done: boolean }) {
-  return (
-    <div className={`status-node ${active ? "active" : ""} ${done ? "done" : ""}`}>
-      <span>{done ? <Check size={12} /> : ""}</span>
-      <small>{label}</small>
-    </div>
-  );
-}
-
-function QuoteStage({ quote, brief, artist, accept, busy }: { quote: BookingQuote; brief: EventBrief; artist: Artist; accept: () => void; busy: boolean }) {
+function QuoteStage({ venue, quote, brief, artist, accept, busy }: { venue: Venue; quote: BookingQuote; brief: EventBrief; artist: Artist; accept: () => void; busy: boolean }) {
   return (
     <div className="route-content narrow-route">
       <RouteIntro
         eyebrow="Step 03 · A clear quote"
         title="Everything in the open"
         accent="before you pay."
-        description="Reference price, partner terms and the sandbox deposit are separate and itemized."
+        description="Review the itemized estimate and the date it expires."
       />
       <article className="paper-card route-card quote-route-card">
         <div className="quote-topline">
@@ -479,15 +464,15 @@ function QuoteStage({ quote, brief, artist, accept, busy }: { quote: BookingQuot
           <strong>{formatINR(quoteTotal(quote))}</strong>
         </div>
         <div className="quote-deposit">
-          <span>Due today · sandbox deposit</span>
+          <span>{import.meta.env.DEV ? "Simulated deposit" : "Quoted deposit"}</span>
           <strong>{formatINR(quote.depositPaise / 100)}</strong>
         </div>
         <p className="quote-terms-inline">
-          <Info size={14} /> Deposit is 50% of the pre-tax total. The remaining balance is due 48 hours before the event.
+          <Info size={14} /> {import.meta.env.DEV ? "Payment simulations are available in local development." : "Online payment is not yet available. Reviewing this quote does not reserve the date."}
         </p>
-        <Button className="primary-button full-width" onClick={accept} disabled={busy}>
+        {(import.meta.env.DEV || Date.parse(quote.validUntil) <= Date.now()) && <Button className="primary-button full-width" onClick={accept} disabled={busy}>
           {busy ? "Preparing quote…" : Date.parse(quote.validUntil) <= Date.now() ? "Refresh expired quote" : "Accept quote & continue"} <ArrowRight size={15} />
-        </Button>
+        </Button>}
       </article>
     </div>
   );
@@ -510,8 +495,8 @@ function PaymentStage({
     <div className="route-content narrow-route">
       <RouteIntro
         eyebrow="Step 04 · Sandbox deposit"
-        title="Hold the date"
-        accent="not your breath."
+        title="Simulate a deposit"
+        accent="in the development sandbox."
         description="No real card, UPI or partner account is connected. This is a safe sandbox simulation."
       />
       <article className="paper-card route-card payment-route-card">
@@ -520,23 +505,9 @@ function PaymentStage({
           <strong>Sandbox payment · simulated only</strong>
         </div>
         <div className="payment-amount">
-          <span>Deposit due today</span>
+          <span>Simulated deposit</span>
           <strong>{formatINR(quote.depositPaise / 100)}</strong>
           <small>for a {formatINR(quoteTotal(quote))} event estimate</small>
-        </div>
-        <div className="route-form-grid">
-          <label>
-            Card number
-            <input value="4242 4242 4242 4242" readOnly />
-          </label>
-          <label>
-            Expiry
-            <input value="12 / 28" readOnly />
-          </label>
-          <label>
-            CVV
-            <input value="123" readOnly />
-          </label>
         </div>
         {(state === "failed" || state === "cancelled") && (
           <div className="payment-error" role="alert">
@@ -565,8 +536,8 @@ function PaymentStage({
   );
 }
 
-function ConfirmedBooking({ quoteId, bookingId, brief, selectedArtist, restart }: {
-  quoteId: string; bookingId: string; brief: EventBrief; selectedArtist: Artist; restart: () => void;
+function ConfirmedBooking({ venue, quoteId, bookingId, brief, selectedArtist, restart }: {
+  venue: Venue; quoteId: string; bookingId: string; brief: EventBrief; selectedArtist: Artist; restart: () => void;
 }) {
   const receipt = trpc.marketplace.getConfirmation.useQuery({ quoteId, bookingId }, { retry: false });
   if (receipt.isLoading) return <p role="status">Checking your booking receipt…</p>;
@@ -578,64 +549,44 @@ function ConfirmedBooking({ quoteId, bookingId, brief, selectedArtist, restart }
       <Button onClick={restart}>Start a fresh request</Button>
     </article>;
   }
-  const schedule = [
-    ["Venue access", venue.name],
-    ["Setup", `${brief.guests} guest places and performer equipment`],
-    ["Sound check", selectedArtist.needs.join(", ")],
-    ["Event", `${brief.time} · ${selectedArtist.name} · ${selectedArtist.duration}`],
-    ["Wrap-up", "Artist load-out and venue reset"],
-  ];
   return (
     <div className="route-content confirmation-route">
       <div className="success-seal">
         <Check size={25} />
       </div>
       <RouteIntro
-        eyebrow="Booking confirmed · sandbox demo"
-        title="A good evening"
-        accent="is taking shape."
-        description="Your sandbox deposit is recorded and the date is held in this demo."
+        eyebrow="Development sandbox"
+        title="Simulation complete"
+        accent="Sandbox receipt"
+        description="The development server recorded a simulated deposit. No funds moved or partner dates were reserved."
       />
       <article className="paper-card route-card">
         <div className="confirmation-card-head">
           <div>
-            <span className="demo-label">EVENT SCHEDULE</span>
+            <span className="demo-label">REQUEST DETAILS</span>
             <h2>{brief.occasion} in {brief.city}</h2>
             <p>
               <CalendarDays size={14} /> {formatEventDate(brief.date)} · {brief.time} · {brief.city}
             </p>
           </div>
           <span className="confirmed-pill">
-            <CheckCircle2 size={14} /> Confirmed
+            <CheckCircle2 size={14} /> Simulated
           </span>
-        </div>
-        <div className="schedule-list">
-          {schedule.map(([title, description], index) => (
-            <div className="schedule-row" key={title}>
-              <span>{index + 1}</span>
-              <div>
-                <strong>{title}</strong>
-                <p>{description}</p>
-              </div>
-            </div>
-          ))}
         </div>
         <div className="confirmation-footer-note">
           <Info size={15} /> Sandbox booking {bookingId} · Payment {receipt.data.paymentId}
         </div>
         <div className="mini-pick">
-          <img src={venue.image} alt={`${venue.name} rooftop venue`} />
           <span>
             <strong>{venue.name}</strong>
-            <small>{venue.area}</small>
+            <small>{venue.area}, {venue.city} · {formatINR(venue.pricePaise / 100)} starting price</small>
           </span>
           <CheckCircle2 size={16} />
         </div>
         <div className="mini-pick">
-          <img src={selectedArtist.image} alt={`${selectedArtist.name} performing`} />
           <span>
             <strong>{selectedArtist.name}</strong>
-            <small>{selectedArtist.role}</small>
+            <small>{selectedArtist.genre} · {selectedArtist.lineup}</small>
           </span>
           <CheckCircle2 size={16} />
         </div>

@@ -284,14 +284,14 @@ export default function Home() {
           <button className="nav-plain" onClick={() => goTo("event")}>Plan an event</button>
         </nav>
         <div className="header-actions">
-          <button className="text-action desktop-only">Join as an artist</button>
-          <button className="text-action desktop-only">List your venue</button>
-          <button className="account-button" aria-label="Account access">AR</button>
+          <button className="text-action desktop-only" type="button" disabled title="Artist sign-up is not part of this demo">Artist portal · soon</button>
+          <button className="text-action desktop-only" type="button" disabled title="Venue sign-up is not part of this demo">Venue portal · soon</button>
+          <button className="account-button" type="button" disabled aria-label="Account sign-in is not part of this demo">Demo</button>
           <button className="mobile-menu" aria-label={mobileMenuOpen ? "Close menu" : "Open menu"} aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen(!mobileMenuOpen)}><Menu size={20} /></button>
         </div>
       </header>
 
-      {mobileMenuOpen && <div className="mobile-nav-panel" role="dialog" aria-label="Mobile navigation"><a href="#venues" onClick={() => setMobileMenuOpen(false)}>Venues</a><a href="#artists" onClick={() => setMobileMenuOpen(false)}>Artists</a><a href="#events" onClick={() => setMobileMenuOpen(false)}>Open mics</a><button onClick={() => goTo("event")}>Plan an event <ArrowRight size={15} /></button><div className="mobile-nav-meta"><span>Jaipur · India</span><span>Demo catalogue · sandbox only</span></div></div>}
+      {mobileMenuOpen && <div className="mobile-nav-panel" role="dialog" aria-label="Mobile navigation"><a href="#venues" onClick={() => setMobileMenuOpen(false)}>Venues</a><a href="#artists" onClick={() => setMobileMenuOpen(false)}>Artists</a><a href="#events" onClick={() => setMobileMenuOpen(false)}>Open mics</a><button onClick={() => goTo("event")}>Plan an event <ArrowRight size={15} /></button><div className="mobile-nav-meta"><span>Jaipur · India</span><span>Sample data · payments simulated</span></div></div>}
 
       <main id="top">
         {step === "browse" && (
@@ -300,12 +300,12 @@ export default function Home() {
               <div className="hero-copy">
                 <div className="eyebrow"><span className="eyebrow-dot" /> Live moments, thoughtfully booked</div>
                 <h1>Make room for<br /><em>a good evening.</em></h1>
-                <p className="hero-lede">Discover places with a point of view and performers who know how to hold a room. Start with the feeling, we’ll help with the details.</p>
+                <p className="hero-lede">Plan a Jaipur event in one place: choose a venue and live artist, share your date and guest count, then review sample availability and an itemized quote.</p>
                 <div className="hero-cta-row">
-                  <Button className="primary-button" onClick={() => goTo("event")}><Sparkles size={16} /> Plan your event</Button>
+                  <Button className="primary-button" onClick={() => goTo("event")}><Sparkles size={16} /> Start a sample plan</Button>
                   <button className="quiet-link" onClick={() => document.getElementById("venues")?.scrollIntoView({ behavior: "smooth" })}>Browse the city <ArrowRight size={15} /></button>
                 </div>
-                <div className="hero-proof"><ShieldCheck size={15} /> Demo marketplace · Jaipur · INR pricing · sandbox payments</div>
+                <div className="hero-proof"><ShieldCheck size={15} /> Local demo · sample partners · no real payments</div>
               </div>
               <div className="hero-visual">
                 <img src={heroImages.hero} alt="Acoustic performance on a warm Jaipur rooftop" onError={(event) => { event.currentTarget.src = venue.image; }} />
@@ -328,7 +328,7 @@ export default function Home() {
                 <label><span>Guests</span><div className="input-with-icon"><Users size={16} /><input type="number" min={1} value={brief.guests} onChange={(event) => setBrief({ ...brief, guests: Number(event.target.value) })} /></div></label>
                 <Button className="primary-button search-button" onClick={() => document.getElementById(searchMode === "artists" ? "artists" : "venues")?.scrollIntoView({ behavior: "smooth" })}>Find a fit <ArrowRight size={16} /></Button>
               </div>
-              <div className="search-foot"><span><Zap size={14} /> Demo availability is shown for 22 Nov 2026</span><button onClick={() => goTo("event")}>Or tell us what you’re planning <ArrowRight size={14} /></button></div>
+              <div className="search-foot"><span><Zap size={14} /> Sample availability · partners are not contacted</span><button onClick={() => goTo("event")}>Build a sample event plan <ArrowRight size={14} /></button></div>
             </section>
 
             <section className="occasion-strip section-pad">
@@ -339,7 +339,7 @@ export default function Home() {
             </section>
 
             <section className="section-pad listing-section" id="venues">
-              <div className="section-heading-row"><div><span className="section-kicker">Spaces with a point of view</span><h2>Book the room<br /><em>before the moment.</em></h2></div><button className="quiet-link" onClick={() => setToast("The demo catalogue currently has one fully detailed Jaipur venue.")}>See all venues <ArrowRight size={15} /></button></div>
+              <div className="section-heading-row"><div><span className="section-kicker">Spaces with a point of view</span><h2>Book the room<br /><em>before the moment.</em></h2></div><span className="demo-label">1 SAMPLE VENUE</span></div>
               <div className="listing-layout">
                 <div className="listing-main">
                   <div className="filter-row"><div className="filter-search"><Compass size={16} /><input aria-label="Search venues" placeholder="Search venues" value={venueQuery} onChange={(event) => setVenueQuery(event.target.value)} /></div></div>
@@ -373,7 +373,7 @@ export default function Home() {
       {detail && <DetailModal type={detail} artist={selectedArtistData ?? activeArtist} onClose={() => setDetail(null)} onSelect={() => { if (detail === "venue") setSelectedVenue(venue.id); else selectArtist(selectedArtistData ?? activeArtist); setDetail(null); }} />}
       {toast && <div className="toast" role="status"><CheckCircle2 size={17} /><span>{toast}</span><button onClick={() => setToast(null)} aria-label="Dismiss"><X size={14} /></button></div>}
 
-      <footer className="site-footer"><div><span className="wordmark small"><span className="wordmark-mark" aria-hidden="true"><i /><i /><i /><i /></span><span>rangrez</span></span><p>Good places. Great artists.<br />A little more considered.</p></div><div className="footer-links"><span>Jaipur · India</span><span>Demo catalogue · 2026</span><span>Built for the next good evening.</span></div></footer>
+      <footer className="site-footer"><div><span className="wordmark small"><span className="wordmark-mark" aria-hidden="true"><i /><i /><i /><i /></span><span>rangrez</span></span><p>Good places. Great artists.<br />A little more considered.</p></div><div className="footer-links"><span>Jaipur · India</span><span>Sample catalogue · local demo</span><span>Payments are simulated; no partners are contacted.</span></div></footer>
     </div>
   );
 }

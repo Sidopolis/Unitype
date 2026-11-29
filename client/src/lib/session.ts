@@ -10,12 +10,12 @@ export type EventBrief = {
 
 export const defaultBrief: EventBrief = {
   occasion: "Birthday",
-  city: "Jaipur",
-  date: "2026-11-22",
-  time: "18:30–21:30",
-  guests: 25,
-  budget: 45000,
-  style: "Acoustic",
+  city: "",
+  date: "",
+  time: "",
+  guests: 1,
+  budget: 0,
+  style: "",
 };
 
 const SESSION_KEYS = {

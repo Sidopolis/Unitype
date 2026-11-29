@@ -4,15 +4,25 @@ import NotFound from "@/pages/NotFound";
 import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
-import Home from "./pages/Home";
+import MarketplaceHome from "./pages/MarketplaceHome";
 import VenuePage from "./pages/VenuePage";
 import ArtistPage from "./pages/ArtistPage";
 import BookingPage from "./pages/BookingPage";
+import Login from "./pages/Login";
+import Signup from "./pages/Signup";
+import ResetPassword from "./pages/ResetPassword";
+import AdminCatalogue from "./pages/AdminCatalogue";
+import Account from "./pages/Account";
 
 function Router() {
   return (
     <Switch>
-      <Route path="/" component={Home} />
+      <Route path="/login" component={Login} />
+      <Route path="/signup" component={Signup} />
+      <Route path="/reset-password" component={ResetPassword} />
+      <Route path="/admin/catalogue" component={AdminCatalogue} />
+      <Route path="/account" component={Account} />
+      <Route path="/" component={MarketplaceHome} />
       <Route path="/venue/:id" component={VenuePage} />
       <Route path="/artist/:id" component={ArtistPage} />
       <Route path="/event/birthday-25" component={BookingPage} />

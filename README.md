@@ -1,28 +1,21 @@
 # Rangrez
 
-Rangrez is a polished first-stage prototype for an Indian venue-and-performing-artist marketplace. The implemented journey is intentionally focused: discover a venue and acoustic artist, create a birthday event brief, request availability, review an expiring quote, pay a sandbox deposit, and view the confirmed event-day schedule.
+Rangrez is a venue and live artist marketplace built with React, Vite, Express, tRPC, Drizzle, Neon PostgreSQL, and Better Auth. Customers can browse published partner records, create an event brief, request availability, and review a quote after an admin confirms the request. A development-only sandbox exercises payment and receipt screens; live payments are not configured.
 
 ## Local setup
 
-```bash
-pnpm install
-pnpm dev
-```
+1. Copy `.env.example` to `.env.local` and set the Neon pooled `DATABASE_URL`, direct `DATABASE_URL_UNPOOLED`, `BETTER_AUTH_SECRET`, and `BETTER_AUTH_URL=http://localhost:3000`. Keep secrets out of Git.
+2. Install dependencies with `pnpm install` and start the app with `pnpm dev`. The default URL is `http://localhost:3000`.
+3. Apply migrations to the intended **staging** database with `pnpm db:migrate` only after reviewing the connection target and the pending SQL. Migrations `0004_auth_admin` and `0005_partner_profiles` are local changes on this branch and may still be pending in Neon.
+4. Sign up through `/signup`. With no Resend credentials in local development, verification and reset links appear in the server terminal. Production email needs `RESEND_API_KEY`, a verified sender domain, and `EMAIL_FROM`.
+5. A trusted first admin must be assigned before `/admin/catalogue` can publish real venues/artists or review availability requests. This repository does not create an admin automatically. Enter only partner-approved details and rights-cleared audio previews.
 
-The app runs on the configured port (3000 in the managed Preview). Useful checks are `pnpm check`, `pnpm build`, and `pnpm test`.
+Useful checks: `pnpm check`, `pnpm test`, and `pnpm build`. On Windows, the same scripts work through `npm run check`, `npm test`, and `npm run build`.
 
-Rangrez uses React, Vite, Express, tRPC, Drizzle, and MySQL. The guest journey runs locally without a Manus account. With `DATABASE_URL` unset, the server keeps a bounded, in-memory demo. Restarting the server clears those bookings. The catalogue and demo fees live in `shared/demo-catalogue.ts`.
+## Current limits
 
-For persistent bookings, configure `DATABASE_URL` for your MySQL database and apply the checked-in migrations with `pnpm db:migrate`. For an existing installation, check for duplicate bookings per quote and orphaned records before applying `0002_booking_integrity.sql`. Prices are stored in integer paise.
-
-## Demo notes
-
-All prices, partner responses, ratings and availability states are illustrative. The payment screen is explicitly sandbox-only: no payment gateway is called and no money moves. Availability timing remains simulated in local React state, but the draft/request/quote/payment records are now written through tRPC when the managed database is available. This milestone is full-stack for the first customer booking journey, not for the entire long-term roadmap: partner onboarding, artist/venue dashboards, account controls, event services, open mics, group payments and the remaining roadmap are not implemented yet. A production increment should replace anonymous demo procedures with authenticated ownership checks, enforce resource overlap constraints, verify production payment callbacks and add audit logging, and add realtime partner updates.
-
-The generated hero and artist visuals are served from the managed asset paths referenced in the demo data. If an asset is still being generated, the layout retains a normal image fallback area rather than blocking the journey.
-
-## Research and handover
-
-`plan.md` contains the selected visual direction, architecture and reference matrix with exact URLs and adaptations. `TODO.md` contains the completed release outcomes and explicit next backlog. `launch-readiness.md` records the supplied checklist audit and remaining production blockers. `client/public/manus-routes.json` exposes the intended public route set. `drizzle/schema.ts` is the portable data model for the backend.
-
-Reference URLs are collected at the end of `plan.md`, with inaccessible or login-gated references called out next to the relevant source.
+- The public catalogue reads PostgreSQL. It shows an empty state until real listings are created and published; it does not use the sample records in `shared/demo-catalogue.ts`.
+- Booking mutations require a signed-in user and enforce plan ownership. A request remains pending until an admin marks it available or unavailable.
+- The live customer flow stops after quote review. A payment gateway, verified webhook, receipts, and related audit/operations work are required before accepting real deposits. Sandbox payment is limited to local development.
+- Audio playback appears only for an artist with an HTTPS recording URL and confirmed usage rights. No recording is bundled in the repository.
+- Domain, deployment, backups/restore, monitoring, and legal reviews remain launch tasks. See `.kiro/specs/production-launch/tasks.md` and `.kiro/specs/production-launch/requirements.md`.

@@ -1,4 +1,4 @@
-import { date, integer, pgEnum, pgTable, serial, text, timestamp, varchar } from "drizzle-orm/pg-core";
+import { boolean, date, integer, pgEnum, pgTable, serial, text, timestamp, varchar } from "drizzle-orm/pg-core";
 import { user } from "./auth-schema";
 
 // PostgreSQL enums must have unique names across the schema.
@@ -42,6 +42,11 @@ export const venues = pgTable("venues", {
   area: varchar("area", { length: 120 }).notNull(),
   type: varchar("type", { length: 80 }).notNull(),
   capacity: integer("capacity").notNull(),
+  description: text("description"),
+  imageUrl: text("imageUrl"),
+  amenities: text("amenities").array(),
+  rules: text("rules").array(),
+  minimumHours: integer("minimumHours"),
   pricePaise: integer("pricePaise").notNull(),
   availabilityMode: venueAvailabilityMode("availabilityMode").default("partner").notNull(),
   status: publishStatus("status").default("published").notNull(),
@@ -54,6 +59,17 @@ export const artistsTable = pgTable("artists", {
   city: varchar("city", { length: 80 }).notNull(),
   genre: varchar("genre", { length: 100 }).notNull(),
   lineup: varchar("lineup", { length: 160 }).notNull(),
+  description: text("description"),
+  imageUrl: text("imageUrl"),
+  role: text("role"),
+  languages: text("languages").array(),
+  performanceDurationMinutes: integer("performanceDurationMinutes"),
+  technicalNeeds: text("technicalNeeds"),
+  travelRadiusKm: integer("travelRadiusKm"),
+  previewAudioUrl: text("previewAudioUrl"),
+  previewAttribution: text("previewAttribution"),
+  previewSource: text("previewSource"),
+  previewRightsConfirmed: boolean("previewRightsConfirmed").default(false).notNull(),
   pricePaise: integer("pricePaise").notNull(),
   status: publishStatus("status").default("published").notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),

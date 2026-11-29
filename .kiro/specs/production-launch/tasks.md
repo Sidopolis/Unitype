@@ -19,10 +19,10 @@ Each task finishes with `pnpm check` and `pnpm test` passing. Do not start a tas
 - [x] 2.1 Install `better-auth`. Create `server/_core/auth.ts` with the Drizzle adapter (`provider: "pg"`).
 - [x] 2.2 Run `npx auth@latest generate` and save the output as `drizzle/auth-schema.ts`. Generate and run the migration.
 - [x] 2.3 Mount the handler at `/api/auth/*` in `server/_core/index.ts` before tRPC.
-- [ ] 2.4 Enable email and password with required verification. Add the email function in `server/_core/email.ts`.
+- [~] 2.4 Email/password verification and Resend code implemented in 5edb2a5. Dev mode verified. Live delivery awaits RESEND_API_KEY, EMAIL_FROM and domain verification.
 - [x] 2.5 Set cookie flags (httpOnly, Secure, SameSite=Lax). Set session expiry.
 - [ ] 2.6 Add rate limits on sign-in and password reset.
-- [ ] 2.7 Update `server/_core/context.ts` and `server/_core/trpc.ts` with `protectedProcedure` and `adminProcedure`.
+- [~] 2.7 Better Auth session context and procedure guards implemented. Admin plugin and Render IP header configured locally. Apply/review 0004_auth_admin migration before running this auth configuration on staging; no account has been promoted.
 - [~] 2.8 Write tests: sign-up, verification required, sign-in, sign-out, rate limit, admin-only route rejects a normal user.
 
 ## Phase 3: Login screens
