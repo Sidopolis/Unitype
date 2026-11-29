@@ -450,7 +450,7 @@ function QuoteStage({ venue, quote, brief, artist, accept, busy }: { venue: Venu
             [venue.name, quote.venueFeePaise / 100],
             [artist.name, quote.artistFeePaise / 100],
             ["Production add-on", quote.productionFeePaise / 100],
-            ["Rangrez coordination", quote.platformFeePaise / 100],
+            ["Anitype coordination", quote.platformFeePaise / 100],
             ["Taxes", quote.taxPaise / 100],
           ] as const
         ).map(([label, value]) => (

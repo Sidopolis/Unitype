@@ -18,7 +18,7 @@ export default function ArtistPage() {
 
   if (catalogue.isLoading) return <SiteChrome><section className="detail-page section-pad"><p role="status">Loading artist profile…</p></section></SiteChrome>;
   if (catalogue.isError) return <SiteChrome><section className="detail-page section-pad"><RouteIntro eyebrow="Catalogue unavailable" title="Artist profile" accent="could not be loaded." description="Check your connection and try again." /><button className="link-button" onClick={() => void catalogue.refetch()}>Try again</button></section></SiteChrome>;
-  if (!artist) return <SiteChrome><section className="detail-page section-pad"><Link className="back-link" href="/"><ArrowLeft size={15} /> Back to discovery</Link><RouteIntro eyebrow="Artist unavailable" title="This artist" accent="is not currently listed." description="Only artists published in the Rangrez catalogue can be selected." /><Button className="primary-button" onClick={() => navigate("/")}>Browse artists <ArrowRight size={15} /></Button></section></SiteChrome>;
+  if (!artist) return <SiteChrome><section className="detail-page section-pad"><Link className="back-link" href="/"><ArrowLeft size={15} /> Back to discovery</Link><RouteIntro eyebrow="Artist unavailable" title="This artist" accent="is not currently listed." description="Only artists published in the Anitype catalogue can be selected." /><Button className="primary-button" onClick={() => navigate("/")}>Browse artists <ArrowRight size={15} /></Button></section></SiteChrome>;
 
   const previewUrl = artist.previewRightsConfirmed && artist.previewAudioUrl?.startsWith("https://") ? artist.previewAudioUrl : null;
   const addToEvent = () => {

@@ -1,7 +1,7 @@
 import { Check } from "lucide-react";
 
 /**
- * Rangrez adaptation of the accessible stepper pattern by Sudharshan Pani.
+ * Anitype adaptation of the accessible stepper pattern by Sudharshan Pani.
  * Source: https://github.com/SudharshanPaniDev/flowpane
  * Licensed under MIT; see ./licenses/flowpane-stepper-MIT.txt.
  */

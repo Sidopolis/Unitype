@@ -21,7 +21,7 @@ export const auth = betterAuth({
     sendResetPassword: async ({ user, url }) => {
       await sendAuthEmail("password reset", {
         to: user.email,
-        subject: "Reset your Rangrez password",
+        subject: "Reset your Anitype password",
         text: `Reset your password: ${url}\nIf you did not ask for this, ignore this email.`,
         html: `<p>Reset your password:</p><p><a href="${url}">Reset password</a></p><p>If you did not ask for this, ignore this email.</p>`,
       });
@@ -32,7 +32,7 @@ export const auth = betterAuth({
     sendVerificationEmail: async ({ user, url }) => {
       await sendAuthEmail("email verification", {
         to: user.email,
-        subject: "Confirm your Rangrez email",
+        subject: "Confirm your Anitype email",
         text: `Confirm your email to finish signing up: ${url}`,
         html: `<p>Confirm your email to finish signing up.</p><p><a href="${url}">Confirm email</a></p>`,
       });

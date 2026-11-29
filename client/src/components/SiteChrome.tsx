@@ -3,14 +3,15 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
+import { BrandLogo } from "./BrandLogo";
 
 export function SiteChrome({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [, navigate] = useLocation();
   const session = trpc.auth.me.useQuery();
-  return <div className="rangrez-app route-app">
+  return <div className="anitype-app route-app">
     <header className="site-header">
-      <Link className="wordmark" href="/" aria-label="Rangrez home"><span className="wordmark-mark" aria-hidden="true"><i /><i /><i /><i /></span><span>rangrez</span></Link>
+      <BrandLogo />
       <nav className="desktop-nav" aria-label="Main navigation"><Link href="/venues">Venues</Link><Link href="/artists">Artists</Link><Link href="/how-it-works">How it works</Link><button className="nav-plain" onClick={() => navigate("/#search")}>Plan an event</button></nav>
       <div className="header-actions">
         {session.data?.role === "admin" && <Link className="text-action desktop-only" href="/admin/catalogue">Catalogue admin</Link>}
@@ -20,7 +21,7 @@ export function SiteChrome({ children }: { children: ReactNode }) {
     </header>
     {menuOpen && <div className="mobile-nav-panel" role="dialog" aria-label="Main navigation"><Link href="/venues" onClick={() => setMenuOpen(false)}>Venues</Link><Link href="/artists" onClick={() => setMenuOpen(false)}>Artists</Link><Link href="/how-it-works" onClick={() => setMenuOpen(false)}>How it works</Link>{session.data?.role === "admin" && <Link href="/admin/catalogue" onClick={() => setMenuOpen(false)}>Catalogue admin</Link>}<button onClick={() => { setMenuOpen(false); navigate("/#search"); }}>Plan an event <ArrowRight size={15} /></button></div>}
     <main>{children}</main>
-    <footer className="site-footer"><div><Link className="wordmark small" href="/"><span className="wordmark-mark" aria-hidden="true"><i /><i /><i /><i /></span><span>rangrez</span></Link><p>Good places. Great artists.<br />A little more considered.</p></div><div className="footer-links"><span>Partner listings are reviewed before publication.</span><span>Availability and final pricing are confirmed for each event.</span></div></footer>
+    <footer className="site-footer"><div><BrandLogo small /><p>Good places. Great artists.<br />A little more considered.</p></div><div className="footer-links"><span>Partner listings are reviewed before publication.</span><span>Availability and final pricing are confirmed for each event.</span></div></footer>
   </div>;
 }
 

@@ -3,7 +3,7 @@ import { sendAuthEmail, sendEmail } from "./email";
 
 const message = {
   to: "member@example.test",
-  subject: "Confirm your Rangrez email",
+  subject: "Confirm your Anitype email",
   text: "Confirm your email: https://example.test/verify?token=test-token",
   html: "<p>Confirm your email</p>",
 };

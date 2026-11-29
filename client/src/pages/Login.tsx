@@ -62,7 +62,7 @@ export default function Login() {
   }
 
   return (
-    <AuthLayout eyebrow="Your Rangrez account" title="Welcome back" description="Sign in to continue planning your event and manage your bookings.">
+    <AuthLayout eyebrow="Your Anitype account" title="Welcome back" description="Sign in to continue planning your event and manage your bookings.">
       <form onSubmit={submit} style={{ display: "grid", gap: 16 }}>
         <AuthField label="Email" type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} />
         <AuthField label="Password" type="password" autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)} />

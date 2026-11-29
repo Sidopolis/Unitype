@@ -4,6 +4,7 @@ import type { inferRouterInputs, inferRouterOutputs } from "@trpc/server";
 import { ArrowLeft, LoaderCircle, Plus, Save, X } from "lucide-react";
 import type { AppRouter } from "../../../server/routers";
 import { trpc } from "@/lib/trpc";
+import { BrandLogo } from "@/components/BrandLogo";
 
 type Catalogue = inferRouterOutputs<AppRouter>["catalogue"]["adminList"];
 type Venue = Catalogue["venues"][number];
@@ -169,9 +170,9 @@ export default function AdminCatalogue() {
   }
 
   const isBusy = saving || createVenue.isPending || updateVenue.isPending || createArtist.isPending || updateArtist.isPending;
-  return <div className="rangrez-app">
+  return <div className="anitype-app">
     <header className="site-header">
-      <Link className="wordmark" href="/" aria-label="Rangrez home"><span className="wordmark-mark" aria-hidden="true"><i /><i /><i /><i /></span><span>rangrez</span></Link>
+      <BrandLogo />
       <Link className="quiet-link" href="/"><ArrowLeft size={15} /> Back to marketplace</Link>
     </header>
     <main className="section-pad" style={{ paddingTop: 34, paddingBottom: 80, maxWidth: 1180, margin: "0 auto" }}>
@@ -240,7 +241,7 @@ function ArtistFields({ editor, setEditor }: { editor: Extract<Editor, { kind: "
     <Field label="Image URL" hint="Use a publicly accessible HTTPS URL."><input type="url" placeholder="https://…" value={d.imageUrl} onChange={e => set("imageUrl", e.target.value)} /></Field>
     <Field label="Profile description"><textarea rows={3} maxLength={10000} value={d.description} onChange={e => set("description", e.target.value)} /></Field>
     <Field label="Technical needs"><textarea rows={2} maxLength={10000} value={d.technicalNeeds} onChange={e => set("technicalNeeds", e.target.value)} /></Field>
-    <section style={{ ...panelStyle, padding: 16, display: "grid", gap: 12 }}><strong>Audio preview · optional</strong><Field label="Audio URL" hint="Use an HTTPS URL. Add the rights, attribution and source below before publishing."><input type="url" placeholder="https://…/preview.mp3" value={d.previewAudioUrl} onChange={e => set("previewAudioUrl", e.target.value)} /></Field><Field label="Attribution"><input maxLength={2000} placeholder="Artist or rights holder credit" value={d.previewAttribution} onChange={e => set("previewAttribution", e.target.value)} /></Field><Field label="Source URL"><input type="url" placeholder="https://…" value={d.previewSource} onChange={e => set("previewSource", e.target.value)} /></Field><label style={{ display: "flex", gap: 9, alignItems: "start", fontSize: 12, lineHeight: 1.5 }}><input type="checkbox" checked={d.previewRightsConfirmed} onChange={e => set("previewRightsConfirmed", e.target.checked)} />I confirm Rangrez has permission to use this audio preview.</label></section>
+    <section style={{ ...panelStyle, padding: 16, display: "grid", gap: 12 }}><strong>Audio preview · optional</strong><Field label="Audio URL" hint="Use an HTTPS URL. Add the rights, attribution and source below before publishing."><input type="url" placeholder="https://…/preview.mp3" value={d.previewAudioUrl} onChange={e => set("previewAudioUrl", e.target.value)} /></Field><Field label="Attribution"><input maxLength={2000} placeholder="Artist or rights holder credit" value={d.previewAttribution} onChange={e => set("previewAttribution", e.target.value)} /></Field><Field label="Source URL"><input type="url" placeholder="https://…" value={d.previewSource} onChange={e => set("previewSource", e.target.value)} /></Field><label style={{ display: "flex", gap: 9, alignItems: "start", fontSize: 12, lineHeight: 1.5 }}><input type="checkbox" checked={d.previewRightsConfirmed} onChange={e => set("previewRightsConfirmed", e.target.checked)} />I confirm Anitype has permission to use this audio preview.</label></section>
   </>;
 }
 

@@ -1,6 +1,6 @@
-# Rangrez
+# Anitype
 
-Rangrez is a venue and live artist marketplace built with React, Vite, Express, tRPC, Drizzle, Neon PostgreSQL, and Better Auth. Customers can browse published partner records, create an event brief, request availability, and review a quote after an admin confirms the request. A development-only sandbox exercises payment and receipt screens; live payments are not configured.
+Anitype is a venue and live artist marketplace built with React, Vite, Express, tRPC, Drizzle, Neon PostgreSQL, and Better Auth. Customers can browse published partner records, create an event brief, request availability, and review a quote after an admin confirms the request. A development-only sandbox exercises payment and receipt screens; live payments are not configured.
 
 ## Local setup
 

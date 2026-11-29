@@ -54,7 +54,7 @@ export default function ResetPassword() {
   }
 
   return (
-    <AuthLayout eyebrow="Account recovery" title={token ? "Choose a new password" : "Reset your password"} description={token ? "Choose a new password for your Rangrez account." : "Enter the email address on your account. We'll send a secure reset link if it matches."}>
+    <AuthLayout eyebrow="Account recovery" title={token ? "Choose a new password" : "Reset your password"} description={token ? "Choose a new password for your Anitype account." : "Enter the email address on your account. We'll send a secure reset link if it matches."}>
       {token ? (
         <form onSubmit={finishReset} style={{ display: "grid", gap: 16 }}>
           <AuthField label="New password" type="password" autoComplete="new-password" required minLength={8} value={password} onChange={event => setPassword(event.target.value)} />

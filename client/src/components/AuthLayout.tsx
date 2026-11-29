@@ -1,6 +1,7 @@
 import { ArrowLeft } from "lucide-react";
 import type { InputHTMLAttributes, ReactNode } from "react";
 import { Link } from "wouter";
+import { BrandLogo } from "./BrandLogo";
 
 export function AuthLayout({
   eyebrow,
@@ -14,12 +15,9 @@ export function AuthLayout({
   children: ReactNode;
 }) {
   return (
-    <div className="rangrez-app">
+    <div className="anitype-app">
       <header className="site-header">
-        <Link className="wordmark" href="/" aria-label="Rangrez home">
-          <span className="wordmark-mark" aria-hidden="true"><i /><i /><i /><i /></span>
-          <span>rangrez</span>
-        </Link>
+        <BrandLogo />
         <Link className="quiet-link" href="/">
           <ArrowLeft size={15} /> Back to browsing
         </Link>

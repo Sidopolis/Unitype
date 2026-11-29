@@ -1,4 +1,4 @@
-# Rangrez journey audit — 11 Nov 2026
+# Anitype journey audit — 11 Nov 2026
 
 Scope: discover → event → availability → quote → sandbox deposit → confirmation.  
 Commands run: `pnpm install`, `pnpm check`, `pnpm test`, `pnpm build`. Dev started with `NODE_ENV=development` (see F11). Manual route and click-journey checks at ~390px and 1280×900.
@@ -27,7 +27,7 @@ Commands run: `pnpm install`, `pnpm check`, `pnpm test`, `pnpm build`. Dev start
 | B1 | Event → Availability skips the request UI. `requestState` initializes to `"available"` whenever the first mount stage is not availability, so navigating within `BookingPage` keeps that value and shows “Both partners are available” immediately. | `client/src/pages/BookingPage.tsx:20` | Drive availability from stage + a session “done” flag; reset to `draft` when entering availability until the user completes the request. |
 | B2 | Back on the event stage is a no-op (`go("event")` when already on event). | `client/src/pages/BookingPage.tsx:43` | Navigate to `/` from the event stage. |
 | B3 | Event brief fields use `defaultValue` only. Summary chips stay hardcoded; edits never reach `createDraft` or session. | `client/src/pages/BookingPage.tsx:52` | Controlled brief state persisted to session; summary and API inputs use that state. |
-| B4 | Venue/Artist “Add to my event” does not write `rangrez-venue` / `rangrez-artist`; booking always shows `artists[0]` and ignores discovery picks. | `client/src/pages/VenuePage.tsx:9`, `client/src/pages/ArtistPage.tsx:13`, `client/src/pages/BookingPage.tsx:28–36` | Persist ids (and brief) on add; BookingPage reads them for picks and draft creation. |
+| B4 | Venue/Artist “Add to my event” does not write `anitype-venue` / `anitype-artist`; booking always shows `artists[0]` and ignores discovery picks. | `client/src/pages/VenuePage.tsx:9`, `client/src/pages/ArtistPage.tsx:13`, `client/src/pages/BookingPage.tsx:28–36` | Persist ids (and brief) on add; BookingPage reads them for picks and draft creation. |
 | B5 | `sessionStorage` writes `JSON.stringify(null)` → `"null"`. Booking `readSession` strips quotes and treats the string `"null"` as a real id, so `ensureDraft` never creates a plan. | `client/src/pages/Home.tsx:166–167`, `client/src/pages/BookingPage.tsx:15–22` | Shared JSON helpers that treat `null` / `"null"` / missing as empty; only persist real ids. |
 | B6 | `pnpm dev` uses Unix `NODE_ENV=development`, which fails on Windows PowerShell; without it the server serves static dist instead of Vite. | `package.json:7`, `server/_core/index.ts:31` | Cross-platform script / treat non-production as Vite; keep Dockerfile `NODE_ENV=production`. |
 
@@ -36,7 +36,7 @@ Commands run: `pnpm install`, `pnpm check`, `pnpm test`, `pnpm build`. Dev start
 | ID | Issue | File:line | Recommended fix |
 | --- | --- | --- | --- |
 | I1 | Mobile fixed My Event trigger intercepts taps on lower listing actions (View details / Add). | `client/src/index.css:185–186`, `410–412` | Add safe bottom padding on discovery `main` / listing sections at ≤850px. |
-| I2 | `.rangrez-app { overflow: hidden }` can clip vertical content. | `client/src/index.css:37` | Use `overflow-x: hidden` only. |
+| I2 | `.anitype-app { overflow: hidden }` can clip vertical content. | `client/src/index.css:37` | Use `overflow-x: hidden` only. |
 | I3 | Quote terms claim “50% of the pre-tax booking total” but deposit ₹13,240 ≠ half of ₹33,270 (₹16,635). | `client/src/lib/demo-data.ts:125–134`, `server/marketplace.ts:8–15` | Align deposit to 50% pre-tax in client + server demo values. |
 | I4 | Venue detail price shows raw `From {venue.price}` without ₹ / locale. | `client/src/pages/VenuePage.tsx:9` | Format with INR helper. |
 | I5 | Booking mutations (`accept`, `pay`, availability) lack UI error handling; failures leave the user stuck on the same screen. | `client/src/pages/BookingPage.tsx:39–41` | try/catch + visible error/toast; disable buttons while pending. |

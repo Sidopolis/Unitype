@@ -1,4 +1,4 @@
-# Rangrez launch-readiness audit
+# Anitype launch-readiness audit
 
 ## Checklist basis
 

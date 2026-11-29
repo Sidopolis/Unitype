@@ -11,7 +11,7 @@
 Files marked NEW are created. Files marked CHANGED keep their current path. Files marked REMOVED are deleted once nothing imports them.
 
 ```
-rangrez/
+anitype/
 ├─ .env.example                          CHANGED  new variable names only
 ├─ drizzle.config.ts                     CHANGED  dialect: "postgresql"
 ├─ package.json                          CHANGED  remove Manus-only packages; add better-auth, pg, S3 SDK

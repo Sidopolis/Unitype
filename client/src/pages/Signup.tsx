@@ -43,7 +43,7 @@ export default function Signup() {
   }
 
   return (
-    <AuthLayout eyebrow="Create your Rangrez account" title="Plan your next gathering" description="Create an account to save your event details and continue a booking later.">
+    <AuthLayout eyebrow="Create your Anitype account" title="Plan your next gathering" description="Create an account to save your event details and continue a booking later.">
       <form onSubmit={submit} style={{ display: "grid", gap: 16 }}>
         <AuthField label="Your name" type="text" autoComplete="name" required maxLength={120} value={name} onChange={event => setName(event.target.value)} />
         <AuthField label="Email" type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} />

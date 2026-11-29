@@ -19,12 +19,12 @@ export const defaultBrief: EventBrief = {
 };
 
 const SESSION_KEYS = {
-  brief: "rangrez-brief",
-  venue: "rangrez-venue",
-  artist: "rangrez-artist",
-  eventPlan: "rangrez-event-plan",
-  quote: "rangrez-quote",
-  availabilityDone: "rangrez-availability-done",
+  brief: "anitype-brief",
+  venue: "anitype-venue",
+  artist: "anitype-artist",
+  eventPlan: "anitype-event-plan",
+  quote: "anitype-quote",
+  availabilityDone: "anitype-availability-done",
 } as const;
 
 function isBlankId(value: unknown): boolean {
@@ -123,7 +123,7 @@ export function emptyBooking(): BookingProgress {
   return { eventPlanId: null, available: false, quote: null, accepted: false, bookingId: null };
 }
 
-const bookingKey = "rangrez-booking-v2";
+const bookingKey = "anitype-booking-v2";
 
 export function bookingIdentity(brief: EventBrief, venueId: string, artistId: string) {
   return JSON.stringify([brief.occasion, brief.city, brief.date, brief.time, brief.guests, brief.budget, brief.style, venueId, artistId]);
