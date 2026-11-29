@@ -1,5 +1,5 @@
 import { ArrowRight, CalendarDays, Check, ChevronDown, LoaderCircle, MapPin, Mic2, Music2, Search } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { readBriefSession, readIdSession, sessionKeys, writeBriefSession, writeIdSession, type EventBrief } from "@/lib/session";
@@ -7,6 +7,13 @@ import { trpc } from "@/lib/trpc";
 import { showcaseArtists, showcaseVenue } from "@/lib/showcase-catalogue";
 
 const showcaseVenues = [showcaseVenue];
+const heroCrowd = Array.from({ length: 20 }, (_, index) => ({
+  start: (index * 0.61803398875) % 1,
+  speed: 0.012 + (index % 5) * 0.0025,
+  depth: 0.28 + ((index * 7) % 10) / 14,
+  phase: index * 2.399963,
+  direction: index % 2 === 0 ? 1 : -1,
+}));
 
 const money = (paise: number) => `₹${(paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
 const todayLocal = () => {
@@ -16,6 +23,7 @@ const todayLocal = () => {
 
 export default function MarketplaceHome() {
   const [location, navigate] = useLocation();
+  const heroCanvasRef = useRef<HTMLCanvasElement>(null);
   const catalogue = trpc.catalogue.list.useQuery(undefined, { retry: 1, staleTime: 30_000 });
   const currentUser = trpc.auth.me.useQuery();
   const isShowcase = catalogue.isSuccess && catalogue.data.venues.length === 0 && catalogue.data.artists.length === 0;
@@ -53,6 +61,134 @@ export default function MarketplaceHome() {
     const sectionId = ({ "/venues": "venues", "/artists": "artists", "/how-it-works": "how-it-works" } as Record<string, string>)[location.split("?")[0]];
     if (sectionId) requestAnimationFrame(() => document.getElementById(sectionId)?.scrollIntoView({ block: "start" }));
   }, [location]);
+
+  useEffect(() => {
+    const canvas = heroCanvasRef.current;
+    const context = canvas?.getContext("2d");
+    if (!canvas || !context) return;
+
+    const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let width = 0;
+    let height = 0;
+    let pixelRatio = 1;
+    let frame = 0;
+    const startedAt = performance.now();
+
+    const draw = (now: number) => {
+      if (!width || !height) return;
+      const seconds = motionPreference.matches ? 4.1 : (now - startedAt) / 1000;
+      context.clearRect(0, 0, width, height);
+
+      const glow = context.createRadialGradient(width * 0.5, height * 0.38, 2, width * 0.5, height * 0.38, width * 0.48);
+      glow.addColorStop(0, "rgba(239, 177, 112, 0.24)");
+      glow.addColorStop(1, "rgba(239, 177, 112, 0)");
+      context.fillStyle = glow;
+      context.fillRect(0, 0, width, height);
+
+      const cycle = 7.2;
+      const activeIndex = Math.floor(seconds / cycle) % heroCrowd.length;
+      const beat = seconds % cycle;
+      let targetX = width * 0.52;
+      let targetY = height * 0.73;
+      let targetScale = 1;
+
+      heroCrowd.forEach((person, index) => {
+        const scale = 0.55 + person.depth * 0.62;
+        const travel = ((person.start + seconds * person.speed * person.direction) % 1 + 1) % 1;
+        const x = travel * (width + 38) - 19;
+        const floor = height * (0.71 + person.depth * 0.19);
+        const sway = Math.sin(seconds * 2.2 + person.phase) * 1.5 * scale;
+        const isActive = index === activeIndex && beat > 1.2 && beat < 6.4;
+        const headX = x + sway;
+        const headY = floor - 14 * scale;
+
+        if (isActive) {
+          targetX = headX;
+          targetY = headY;
+          targetScale = scale;
+        }
+
+        context.fillStyle = isActive
+          ? "rgba(236, 132, 93, 0.94)"
+          : `rgba(248, 235, 216, ${0.23 + person.depth * 0.45})`;
+        context.beginPath();
+        context.arc(headX, headY, 3.2 * scale, 0, Math.PI * 2);
+        context.fill();
+        context.beginPath();
+        context.ellipse(x, floor - 3.8 * scale, 5.2 * scale, 9.2 * scale, sway * 0.025, Math.PI, 0, true);
+        context.lineTo(x + 5.2 * scale, floor + 3 * scale);
+        context.quadraticCurveTo(x, floor + 6 * scale, x - 5.2 * scale, floor + 3 * scale);
+        context.closePath();
+        context.fill();
+      });
+
+      const originX = width * 0.52;
+      const originY = height * 0.44;
+      const controlX = (originX + targetX) / 2;
+      const controlY = Math.min(originY, targetY) - height * 0.17;
+      const progress = motionPreference.matches ? 0.62 : Math.max(0, Math.min(1, (beat - 0.45) / 4.5));
+      const pointX = (1 - progress) ** 2 * originX + 2 * (1 - progress) * progress * controlX + progress ** 2 * targetX;
+      const pointY = (1 - progress) ** 2 * originY + 2 * (1 - progress) * progress * controlY + progress ** 2 * targetY;
+
+      context.save();
+      context.globalAlpha = motionPreference.matches || (beat > 0.45 && beat < 6.5) ? 0.82 : 0.18;
+      context.strokeStyle = "rgba(239, 151, 111, 0.72)";
+      context.lineWidth = 1.25;
+      context.setLineDash([3, 7]);
+      context.lineDashOffset = -seconds * 13;
+      context.beginPath();
+      context.moveTo(originX, originY);
+      context.quadraticCurveTo(controlX, controlY, pointX, pointY);
+      context.stroke();
+      context.setLineDash([]);
+      context.shadowColor = "rgba(239, 151, 111, 0.9)";
+      context.shadowBlur = 13;
+      context.fillStyle = "#f2a27f";
+      context.beginPath();
+      context.arc(pointX, pointY, 3.1, 0, Math.PI * 2);
+      context.fill();
+      context.shadowBlur = 0;
+      context.strokeStyle = "rgba(246, 193, 153, 0.88)";
+      context.lineWidth = 1;
+      context.beginPath();
+      context.arc(targetX, targetY, (6 + Math.sin(seconds * 2) * 1.5) * targetScale, 0, Math.PI * 2);
+      context.stroke();
+      context.restore();
+    };
+
+    const resize = () => {
+      const bounds = canvas.getBoundingClientRect();
+      width = bounds.width;
+      height = bounds.height;
+      pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
+      canvas.width = Math.round(width * pixelRatio);
+      canvas.height = Math.round(height * pixelRatio);
+      context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+      draw(performance.now());
+    };
+
+    const animate = (now: number) => {
+      draw(now);
+      if (!motionPreference.matches) frame = window.requestAnimationFrame(animate);
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(canvas);
+    resize();
+    if (!motionPreference.matches) frame = window.requestAnimationFrame(animate);
+
+    const onMotionChange = () => {
+      window.cancelAnimationFrame(frame);
+      if (motionPreference.matches) draw(performance.now());
+      else frame = window.requestAnimationFrame(animate);
+    };
+    motionPreference.addEventListener("change", onMotionChange);
+
+    return () => {
+      window.cancelAnimationFrame(frame);
+      observer.disconnect();
+      motionPreference.removeEventListener("change", onMotionChange);
+    };
+  }, []);
   const cities = useMemo(() => Array.from(new Set([...venues.map(v => v.city), ...artists.map(a => a.city)])).sort(), [venues, artists]);
   const filteredVenues = useMemo(() => venues.filter(v =>
     (!brief.city || v.city.toLowerCase() === brief.city.toLowerCase()) &&
@@ -94,10 +230,34 @@ export default function MarketplaceHome() {
           <div className="marketplace-hero-copy">
             <span className="eyebrow"><span className="eyebrow-dot" /> Places and artists, together</span>
             <h1>The right sound<br /><em>changes the room.</em></h1>
-            <p>Find a venue and live artist for your event. See published partner details and starting prices, then send one brief to check availability.</p>
-            <a className="quiet-link" href="#search">Start with your event <ArrowRight size={15} /></a>
+            <p>Find a space with character, pair it with live music that fits, and carry both into one clear event brief.</p>
+            <div className="marketplace-hero-actions">
+              <a className="primary-button hero-primary-cta" href="#search">Build your event brief <ArrowRight size={15} /></a>
+              <a className="quiet-link" href="#how-it-works">See how Rangrez works</a>
+            </div>
           </div>
-          <div className="marketplace-hero-art" aria-hidden="true"><div className="hero-art-ring ring-one" /><div className="hero-art-ring ring-two" /><div className="hero-art-center"><Music2 size={42} /><span>Make a night<br />of it.</span></div><div className="hero-art-note note-top">VENUE <span>+</span> ARTIST</div><div className="hero-art-note note-bottom">ONE CLEAR BRIEF</div></div>
+          <div className="marketplace-hero-art" aria-hidden="true">
+            <div className="hero-art-halo" />
+            <div className="hero-art-stage">
+              <canvas ref={heroCanvasRef} className="hero-art-canvas" />
+              <div className="hero-art-arch"><span /><span /><span /></div>
+              <div className="hero-art-lights"><i /><i /><i /><i /><i /><i /><i /></div>
+              <div className="hero-art-floor" />
+              <div className="hero-art-stage-label"><span>ONE EVENT</span><strong>Room <em>+</em> sound</strong></div>
+            </div>
+            <div className="hero-art-route"><i /></div>
+            <div className="hero-art-card hero-art-card-place">
+              <span className="hero-art-card-icon"><MapPin size={15} /></span>
+              <span className="hero-art-card-copy"><small>THE PLACE</small><strong>Room with character</strong></span>
+              <span className="hero-art-card-index">01</span>
+            </div>
+            <div className="hero-art-card hero-art-card-music">
+              <span className="hero-art-card-icon"><Music2 size={15} /></span>
+              <span className="hero-art-card-copy"><small>LIVE ARTIST</small><strong>A sound that fits</strong></span>
+              <span className="hero-art-wave"><i /><i /><i /><i /><i /><i /><i /></span>
+            </div>
+            <span className="hero-art-caption">A good night starts with the right pairing.</span>
+          </div>
         </section>
 
         <section className="marketplace-search section-pad" id="search" aria-labelledby="search-title">
