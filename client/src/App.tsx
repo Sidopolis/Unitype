@@ -22,6 +22,9 @@ function Router() {
       <Route path="/reset-password" component={ResetPassword} />
       <Route path="/admin/catalogue" component={AdminCatalogue} />
       <Route path="/account" component={Account} />
+      <Route path="/venues" component={MarketplaceHome} />
+      <Route path="/artists" component={MarketplaceHome} />
+      <Route path="/how-it-works" component={MarketplaceHome} />
       <Route path="/" component={MarketplaceHome} />
       <Route path="/venue/:id" component={VenuePage} />
       <Route path="/artist/:id" component={ArtistPage} />

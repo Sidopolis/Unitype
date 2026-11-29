@@ -4,6 +4,9 @@ import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { readBriefSession, readIdSession, sessionKeys, writeBriefSession, writeIdSession, type EventBrief } from "@/lib/session";
 import { trpc } from "@/lib/trpc";
+import { showcaseArtists, showcaseVenue } from "@/lib/showcase-catalogue";
+
+const showcaseVenues = [showcaseVenue];
 
 const money = (paise: number) => `₹${(paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
 const todayLocal = () => {
@@ -12,9 +15,12 @@ const todayLocal = () => {
 };
 
 export default function MarketplaceHome() {
-  const [, navigate] = useLocation();
+  const [location, navigate] = useLocation();
   const catalogue = trpc.catalogue.list.useQuery(undefined, { retry: 1, staleTime: 30_000 });
   const currentUser = trpc.auth.me.useQuery();
+  const isShowcase = catalogue.isSuccess && catalogue.data.venues.length === 0 && catalogue.data.artists.length === 0;
+  const venues = isShowcase ? showcaseVenues : catalogue.data?.venues ?? [];
+  const artists = isShowcase ? showcaseArtists : catalogue.data?.artists ?? [];
   const [brief, setBrief] = useState<EventBrief>(() => {
     const saved = readBriefSession();
     return {
@@ -33,18 +39,20 @@ export default function MarketplaceHome() {
 
   useEffect(() => {
     if (!catalogue.isSuccess) return;
-    if (selectedVenue && !catalogue.data.venues.some(venue => venue.id === selectedVenue)) {
+    if (selectedVenue && !venues.some(venue => venue.id === selectedVenue)) {
       setSelectedVenue(null);
       writeIdSession(sessionKeys.venue, null);
     }
-    if (selectedArtist && !catalogue.data.artists.some(artist => artist.id === selectedArtist)) {
+    if (selectedArtist && !artists.some(artist => artist.id === selectedArtist)) {
       setSelectedArtist(null);
       writeIdSession(sessionKeys.artist, null);
     }
-  }, [catalogue.isSuccess, catalogue.data, selectedVenue, selectedArtist]);
+  }, [catalogue.isSuccess, catalogue.data, selectedVenue, selectedArtist, venues, artists]);
 
-  const venues = catalogue.data?.venues ?? [];
-  const artists = catalogue.data?.artists ?? [];
+  useEffect(() => {
+    const sectionId = ({ "/venues": "venues", "/artists": "artists", "/how-it-works": "how-it-works" } as Record<string, string>)[location.split("?")[0]];
+    if (sectionId) requestAnimationFrame(() => document.getElementById(sectionId)?.scrollIntoView({ block: "start" }));
+  }, [location]);
   const cities = useMemo(() => Array.from(new Set([...venues.map(v => v.city), ...artists.map(a => a.city)])).sort(), [venues, artists]);
   const filteredVenues = useMemo(() => venues.filter(v =>
     (!brief.city || v.city.toLowerCase() === brief.city.toLowerCase()) &&
@@ -105,7 +113,7 @@ export default function MarketplaceHome() {
         </section>
 
         <section className="marketplace-listings section-pad" id="venues">
-          <div className="section-heading-row"><div><span className="section-kicker">Published venues</span><h2>Choose the room.</h2></div><span className="listing-count">{catalogue.isSuccess ? `${filteredVenues.length} ${filteredVenues.length === 1 ? "venue" : "venues"}` : ""}</span></div>
+          <div className="section-heading-row"><div><span className="section-kicker">{isShowcase ? "Sample preview · not partner listings" : "Published venues"}</span><h2>Choose the room.</h2></div><span className="listing-count">{catalogue.isSuccess ? `${filteredVenues.length} ${filteredVenues.length === 1 ? "venue" : "venues"}` : ""}</span></div>
           {catalogue.isLoading ? <LoadingState label="Loading partner venues" /> : catalogue.isError ? <QueryError onRetry={() => void catalogue.refetch()} /> : filteredVenues.length ? <div className="live-listing-grid">{filteredVenues.map(venue => {
             const isSelected = selectedVenue === venue.id;
             return <article className={`live-listing-card ${isSelected ? "selected" : ""}`} key={venue.id}>
@@ -116,7 +124,7 @@ export default function MarketplaceHome() {
         </section>
 
         <section className="marketplace-artists section-pad" id="artists">
-          <div className="section-heading-row"><div><span className="section-kicker">Published artists</span><h2>Find your sound.</h2></div><label className="artist-budget-filter"><span>Max artist budget · optional</span><div><span>₹</span><input type="number" min={0} step={1000} value={budget || ""} placeholder="No limit" onChange={e => setBudget(Math.max(0, Number(e.target.value) || 0))} /></div></label></div>
+          <div className="section-heading-row"><div><span className="section-kicker">{isShowcase ? "Sample preview · not partner listings" : "Published artists"}</span><h2>Find your sound.</h2></div><label className="artist-budget-filter"><span>Max artist budget · optional</span><div><span>₹</span><input type="number" min={0} step={1000} value={budget || ""} placeholder="No limit" onChange={e => setBudget(Math.max(0, Number(e.target.value) || 0))} /></div></label></div>
           <div className="live-artist-toolbar"><label className="filter-search"><Search size={16} /><input value={artistSearch} onChange={e => setArtistSearch(e.target.value)} placeholder="Search artist, style or lineup" aria-label="Search artists" /></label><span className="listing-count">{catalogue.isSuccess ? `${filteredArtists.length} ${filteredArtists.length === 1 ? "artist" : "artists"}` : ""}</span></div>
           {catalogue.isLoading ? <LoadingState label="Loading partner artists" /> : catalogue.isError ? <QueryError onRetry={() => void catalogue.refetch()} /> : filteredArtists.length ? <div className="live-listing-grid artist-listing-grid">{filteredArtists.map(artist => {
             const isSelected = selectedArtist === artist.id;
@@ -129,7 +137,7 @@ export default function MarketplaceHome() {
 
         <section className="marketplace-continue section-pad" id="how-it-works">
           <div><span className="section-kicker">One brief, one next step</span><h2>Keep the details<br /><em>in one place.</em></h2><p>Your event date, guest count and selections travel together into the availability request.</p></div>
-          <div className="event-summary-card"><div className="summary-title"><CalendarDays size={17} /><span>Your event brief</span></div><dl><div><dt>Venue</dt><dd>{venues.find(v => v.id === selectedVenue)?.name ?? "Choose a venue"}</dd></div><div><dt>Artist</dt><dd>{artists.find(a => a.id === selectedArtist)?.name ?? "Choose an artist"}</dd></div><div><dt>City · guests</dt><dd>{brief.city || "Any city"} · {brief.guests}</dd></div><div><dt>Date</dt><dd>{brief.date || "Choose a date"}</dd></div></dl><Button className="primary-button full-width" disabled={!selectedVenue || !selectedArtist || !brief.date || currentUser.isLoading} onClick={continueToEvent}>{currentUser.data ? "Continue to event details" : "Sign in to continue"} <ArrowRight size={15} /></Button>{(!selectedVenue || !selectedArtist || !brief.date) && <small className="summary-hint">Choose a published venue and artist, then set your event date.</small>}</div>
+          <div className="event-summary-card"><div className="summary-title"><CalendarDays size={17} /><span>Your event brief</span></div><dl><div><dt>Venue</dt><dd>{venues.find(v => v.id === selectedVenue)?.name ?? "Choose a venue"}</dd></div><div><dt>Artist</dt><dd>{artists.find(a => a.id === selectedArtist)?.name ?? "Choose an artist"}</dd></div><div><dt>City · guests</dt><dd>{brief.city || "Any city"} · {brief.guests}</dd></div><div><dt>Date</dt><dd>{brief.date || "Choose a date"}</dd></div></dl>{isShowcase ? <small className="summary-hint">Sample listings are for browsing only. Real bookings open when partner listings are published.</small> : <><Button className="primary-button full-width" disabled={!selectedVenue || !selectedArtist || !brief.date || currentUser.isLoading} onClick={continueToEvent}>{currentUser.data ? "Continue to event details" : "Sign in to continue"} <ArrowRight size={15} /></Button>{(!selectedVenue || !selectedArtist || !brief.date) && <small className="summary-hint">Choose a published venue and artist, then set your event date.</small>}</>}</div>
         </section>
       </main>
       <footer className="marketplace-footer section-pad"><a className="wordmark small" href="/">rangrez</a><span>Partner listings are published after review. Availability and final pricing are confirmed before payment.</span><a href="/login">Partner sign in</a></footer>

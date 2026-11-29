@@ -30,9 +30,6 @@ export function AuthLayout({
           <h1 style={{ fontSize: "clamp(42px, 7vw, 64px)", marginBottom: 14 }}>{title}</h1>
           <p className="route-intro" style={{ fontSize: 14, marginBottom: 26 }}>{description}</p>
           {children}
-          <p style={{ color: "var(--ink-soft)", fontSize: 11, lineHeight: 1.6, margin: "24px 0 0" }}>
-            If email delivery is not configured locally, the verification or reset link is printed in the server terminal.
-          </p>
         </section>
       </main>
     </div>
